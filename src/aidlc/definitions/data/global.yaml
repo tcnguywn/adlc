@@ -1,0 +1,39 @@
+schema_version: "1.0.0"
+platform_name: "aidlc-platform"
+reserved_authorities:
+  - approve_requirements
+  - transition_phase
+  - pass_delivery_gate
+  - git_final_commit
+  - trigger_deployment
+
+budgets:
+  max_validation_attempts_per_phase: 3
+  max_requirement_revisions: 3
+  max_collaborations_per_phase: 3
+  max_collaboration_hops: 1
+  max_questions_per_collaboration: 5
+  max_dev_fix_attempts_per_cycle: 3
+  max_dev_qa_cycles: 3
+  max_dev_qa_cycles_hard_cap: 5
+
+artifact_statuses:
+  - DRAFT
+  - VALIDATED
+  - APPROVED
+  - STALE
+  - SUPERSEDED
+  - ARCHIVED
+
+conflict_precedence:
+  - PHASE_01_APPROVED_REQUIREMENTS
+  - PHASE_02_VALIDATED_ARCHITECTURE
+  - PHASE_03_IMPLEMENTATION_AND_TESTS
+
+default_llm:
+  provider: deepseek
+  base_url: "https://api.deepseek.com"
+  model: deepseek-flash
+  thinking_type: enabled
+  reasoning_effort: high
+  max_output_tokens: 16384

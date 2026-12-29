@@ -1,0 +1,101 @@
+services:
+  aidlc-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${AIDLC_DB_USER:-aidlc}
+      POSTGRES_PASSWORD: ${AIDLC_DB_PASSWORD:-aidlc}
+      POSTGRES_DB: ${AIDLC_DB_NAME:-aidlc_db}
+    ports:
+      - "5432:5432"
+    volumes:
+      - aidlc_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${AIDLC_DB_USER:-aidlc} -d ${AIDLC_DB_NAME:-aidlc_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  temporal-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: temporal
+      POSTGRES_PASSWORD: temporal
+      POSTGRES_DB: temporal
+    volumes:
+      - temporal_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U temporal -d temporal"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  temporal:
+    image: temporalio/auto-setup:1.25.2
+    depends_on:
+      temporal-db:
+        condition: service_healthy
+    environment:
+      DB: postgres12
+      DB_PORT: 5432
+      POSTGRES_USER: temporal
+      POSTGRES_PWD: temporal
+      POSTGRES_SEEDS: temporal-db
+    ports:
+      - "7233:7233"
+
+  temporal-ui:
+    image: temporalio/ui:2.32.0
+    depends_on:
+      - temporal
+    environment:
+      TEMPORAL_ADDRESS: temporal:7233
+      TEMPORAL_CORS_ORIGINS: "http://localhost:3000"
+    ports:
+      - "8233:8080"
+
+  migrate:
+    build:
+      context: .
+      target: api
+    depends_on:
+      aidlc-db:
+        condition: service_healthy
+    env_file:
+      - .env
+    command: ["alembic", "upgrade", "head"]
+    restart: "no"
+
+  platform-api:
+    build:
+      context: .
+      target: api
+    depends_on:
+      aidlc-db:
+        condition: service_healthy
+      temporal:
+        condition: service_started
+    env_file:
+      - .env
+    ports:
+      - "8000:8000"
+    volumes:
+      - aidlc_shared_data:/var/lib/aidlc
+
+  platform-worker:
+    build:
+      context: .
+      target: worker
+    depends_on:
+      aidlc-db:
+        condition: service_healthy
+      temporal:
+        condition: service_started
+    env_file:
+      - .env
+    volumes:
+      - aidlc_shared_data:/var/lib/aidlc
+
+volumes:
+  aidlc_db_data:
+  temporal_db_data:
+  aidlc_shared_data:

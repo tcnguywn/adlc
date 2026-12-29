@@ -1,0 +1,68 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "aidlc-platform"
+version = "0.1.0"
+description = "AI-DLC Platform — 4-Agent Autonomous Software Delivery (Temporal + DeepSeek Harness)"
+readme = "docs/AI_DLC_FOUNDATIONAL_SPECIFICATION.md"
+requires-python = ">=3.12"
+dependencies = [
+    "aiosqlite>=0.21.0",
+    "alembic>=1.14.0",
+    "asyncpg>=0.30.0",
+    "bcrypt>=4.2.0",
+    "fastapi>=0.115.0",
+    "httpx>=0.28.0",
+    "jsonschema>=4.23.0",
+    "pydantic>=2.10.0",
+    "pydantic-settings>=2.7.0",
+    "pyjwt>=2.10.0",
+    "pyyaml>=6.0.2",
+    "sqlalchemy[asyncio]>=2.0.36",
+    "temporalio>=1.9.0",
+    "typer>=0.15.0",
+    "uvicorn[standard]>=0.34.0",
+]
+
+[project.scripts]
+aidlc = "aidlc.cli:app"
+
+[dependency-groups]
+dev = [
+    "mypy>=1.14.0",
+    "pytest>=8.3.4",
+    "pytest-asyncio>=0.25.0",
+    "ruff>=0.9.0",
+    "types-jsonschema>=4.23.0",
+    "types-pyyaml>=6.0.12",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/aidlc"]
+
+[tool.uv]
+managed = true
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "N", "UP", "B", "SIM", "RUF"]
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Query", "fastapi.Header", "typer.Option"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+warn_return_any = true
+warn_unused_configs = true
+mypy_path = "src"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]

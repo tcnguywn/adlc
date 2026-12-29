@@ -1,0 +1,27 @@
+schema_version: "1.0.0"
+agent_id: qa-agent
+display_name: "QA Agent (Test Automation Engineer)"
+primary_phase: PHASE_03_CONSTRUCTION
+prompt_file: qa.md
+workspace_access_mode: read_write
+allowed_write_paths:
+  - tests/qa/
+capabilities:
+  - artifact.read
+  - artifact.write
+  - workspace.read
+  - qa_tests.write
+  - sandbox.qa_test
+  - collab.request
+  - collab.respond
+owned_artifacts:
+  - test-plan.md
+  - test-cases.md
+  - defect-report.md
+  - test-results.md
+  - qa-report.md
+llm_defaults:
+  model: deepseek-flash
+  thinking_type: enabled
+  reasoning_effort: high
+  max_output_tokens: 16384

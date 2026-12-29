@@ -1,0 +1,25 @@
+schema_version: "1.0.0"
+agent_id: architecture-agent
+display_name: "Architecture Agent"
+primary_phase: PHASE_02_ARCHITECTURE
+prompt_file: architecture.md
+workspace_access_mode: read_only
+allowed_write_paths: []
+capabilities:
+  - artifact.read
+  - artifact.write
+  - workspace.read
+  - collab.request
+  - collab.respond
+owned_artifacts:
+  - architecture.md
+  - architecture-decisions.md
+  - module-design.md
+  - api-contracts.yaml
+  - database-design.md
+  - technical-constraints.md
+llm_defaults:
+  model: deepseek-flash
+  thinking_type: enabled
+  reasoning_effort: high
+  max_output_tokens: 16384

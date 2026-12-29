@@ -1,0 +1,331 @@
+schema_version: "1.0.0"
+artifacts:
+  # Phase 01 — Product Discovery (owned by product-agent)
+  - artifact_key: product-brief.md
+    artifact_type: PRODUCT_BRIEF
+    owner_agent: product-agent
+    phase: PHASE_01_DISCOVERY
+    format: markdown
+    schema_id: aidlc.product-brief
+    schema_version: "1.0.0"
+    default_loading_policy: SUMMARY
+    id_prefixes: [GOAL]
+    required_sections:
+      - Problem Statement
+      - Business Objectives
+      - Target Users
+      - MVP Scope (In Scope)
+      - Out of Scope
+      - Feature Priorities
+      - Open Assumptions & Risks
+    dependencies: []
+
+  - artifact_key: requirements.md
+    artifact_type: REQUIREMENTS
+    owner_agent: product-agent
+    phase: PHASE_01_DISCOVERY
+    format: markdown
+    schema_id: aidlc.requirements
+    schema_version: "1.0.0"
+    default_loading_policy: EAGER
+    id_prefixes: [FR, NFR]
+    required_sections:
+      - Functional Requirements
+      - Non-Functional Requirements
+      - Constraints & Dependencies
+    dependencies: [product-brief.md]
+
+  - artifact_key: user-stories.md
+    artifact_type: USER_STORIES
+    owner_agent: product-agent
+    phase: PHASE_01_DISCOVERY
+    format: markdown
+    schema_id: aidlc.user-stories
+    schema_version: "1.0.0"
+    default_loading_policy: FILTERED
+    id_prefixes: [US]
+    required_sections:
+      - User Roles
+      - User Stories
+    dependencies: [requirements.md]
+
+  - artifact_key: acceptance-criteria.md
+    artifact_type: ACCEPTANCE_CRITERIA
+    owner_agent: product-agent
+    phase: PHASE_01_DISCOVERY
+    format: markdown
+    schema_id: aidlc.acceptance-criteria
+    schema_version: "1.0.0"
+    default_loading_policy: EAGER
+    id_prefixes: [AC]
+    required_sections:
+      - Acceptance Criteria
+      - UI & Interaction Expectations
+    dependencies: [user-stories.md, requirements.md]
+
+  - artifact_key: business-rules.md
+    artifact_type: BUSINESS_RULES
+    owner_agent: product-agent
+    phase: PHASE_01_DISCOVERY
+    format: markdown
+    schema_id: aidlc.business-rules
+    schema_version: "1.0.0"
+    default_loading_policy: EAGER
+    id_prefixes: [BR]
+    required_sections:
+      - Domain Rules
+      - Validation & Authorization Rules
+      - State Transitions & Edge Cases
+    dependencies: [requirements.md]
+
+  # Phase 02 — Architecture (owned by architecture-agent)
+  - artifact_key: architecture.md
+    artifact_type: ARCHITECTURE
+    owner_agent: architecture-agent
+    phase: PHASE_02_ARCHITECTURE
+    format: markdown
+    schema_id: aidlc.architecture
+    schema_version: "1.0.0"
+    default_loading_policy: SUMMARY
+    id_prefixes: []
+    required_sections:
+      - Architectural Overview
+      - Component & Runtime Topology
+      - Data Flow & Integration Mechanisms
+      - Requirement Coverage Map
+      - Security & Error Handling Strategy
+    dependencies: [requirements.md, acceptance-criteria.md, business-rules.md]
+
+  - artifact_key: architecture-decisions.md
+    artifact_type: ADR
+    owner_agent: architecture-agent
+    phase: PHASE_02_ARCHITECTURE
+    format: markdown
+    schema_id: aidlc.architecture-decisions
+    schema_version: "1.0.0"
+    default_loading_policy: SUMMARY
+    id_prefixes: [ADR]
+    required_sections:
+      - Decision Log
+    dependencies: [architecture.md]
+
+  - artifact_key: module-design.md
+    artifact_type: MODULE_DESIGN
+    owner_agent: architecture-agent
+    phase: PHASE_02_ARCHITECTURE
+    format: markdown
+    schema_id: aidlc.module-design
+    schema_version: "1.0.0"
+    default_loading_policy: EAGER
+    id_prefixes: [MOD]
+    required_sections:
+      - Modules
+      - Dependency Graph
+      - Project Directory Layout
+    dependencies: [architecture.md, user-stories.md]
+
+  - artifact_key: api-contracts.yaml
+    artifact_type: API_CONTRACTS
+    owner_agent: architecture-agent
+    phase: PHASE_02_ARCHITECTURE
+    format: openapi_yaml
+    schema_id: aidlc.api-contracts
+    schema_version: "1.0.0"
+    default_loading_policy: EAGER
+    id_prefixes: [API]
+    required_sections: []
+    dependencies: [requirements.md, business-rules.md, module-design.md]
+
+  - artifact_key: database-design.md
+    artifact_type: DATABASE_DESIGN
+    owner_agent: architecture-agent
+    phase: PHASE_02_ARCHITECTURE
+    format: markdown
+    schema_id: aidlc.database-design
+    schema_version: "1.0.0"
+    default_loading_policy: EAGER
+    id_prefixes: [DB]
+    required_sections:
+      - Storage Strategy
+      - Entities & Schema
+      - Migration & Seed Strategy
+      - Data Integrity & Business Rule Mapping
+    dependencies: [requirements.md, business-rules.md, module-design.md]
+
+  - artifact_key: technical-constraints.md
+    artifact_type: TECHNICAL_CONSTRAINTS
+    owner_agent: architecture-agent
+    phase: PHASE_02_ARCHITECTURE
+    format: markdown
+    schema_id: aidlc.technical-constraints
+    schema_version: "1.0.0"
+    default_loading_policy: EAGER
+    id_prefixes: [CON]
+    required_sections:
+      - Runtime & Docker Environment
+      - Technical Constraints
+      - Coding & Testing Conventions
+      - Identified Technical Risks & Mitigations
+    dependencies: [architecture.md]
+
+  # Phase 03 — Construction Dev (owned by dev-agent)
+  - artifact_key: task-status.md
+    artifact_type: TASK_STATUS
+    owner_agent: dev-agent
+    phase: PHASE_03_CONSTRUCTION
+    format: markdown
+    schema_id: aidlc.task-status
+    schema_version: "1.0.0"
+    default_loading_policy: FILTERED
+    id_prefixes: [TASK]
+    required_sections:
+      - Task Breakdown
+      - Defect Resolution Tracking
+    dependencies: [module-design.md, api-contracts.yaml, database-design.md]
+
+  - artifact_key: implementation-report.md
+    artifact_type: IMPLEMENTATION_REPORT
+    owner_agent: dev-agent
+    phase: PHASE_03_CONSTRUCTION
+    format: markdown
+    schema_id: aidlc.implementation-report
+    schema_version: "1.0.0"
+    default_loading_policy: EAGER
+    id_prefixes: []
+    required_sections:
+      - Summary of Changes
+      - Files Created & Modified
+      - Requirement & Contract Alignment
+      - Unit Test & Build Verification
+      - Resolved QA Defects
+    dependencies: [task-status.md, api-contracts.yaml, database-design.md]
+
+  - artifact_key: technical-debt.md
+    artifact_type: TECHNICAL_DEBT
+    owner_agent: dev-agent
+    phase: PHASE_03_CONSTRUCTION
+    format: markdown
+    schema_id: aidlc.technical-debt
+    schema_version: "1.0.0"
+    default_loading_policy: SUMMARY
+    id_prefixes: [DEBT]
+    required_sections:
+      - Recorded Technical Debt
+    dependencies: [implementation-report.md]
+
+  # Phase 03 — Construction QA (owned by qa-agent)
+  - artifact_key: test-plan.md
+    artifact_type: TEST_PLAN
+    owner_agent: qa-agent
+    phase: PHASE_03_CONSTRUCTION
+    format: markdown
+    schema_id: aidlc.test-plan
+    schema_version: "1.0.0"
+    default_loading_policy: SUMMARY
+    id_prefixes: []
+    required_sections:
+      - Test Scope & Objectives
+      - Test Environment & Data Strategy
+      - Test Levels & Tooling
+      - Exit Criteria & Severity Policy
+    dependencies: [requirements.md, acceptance-criteria.md, technical-constraints.md]
+
+  - artifact_key: test-cases.md
+    artifact_type: TEST_CASES
+    owner_agent: qa-agent
+    phase: PHASE_03_CONSTRUCTION
+    format: markdown
+    schema_id: aidlc.test-cases
+    schema_version: "1.0.0"
+    default_loading_policy: FILTERED
+    id_prefixes: [TC]
+    required_sections:
+      - Acceptance Criteria Coverage Matrix
+      - Test Cases
+    dependencies: [acceptance-criteria.md, business-rules.md, api-contracts.yaml]
+
+  - artifact_key: defect-report.md
+    artifact_type: DEFECT_REPORT
+    owner_agent: qa-agent
+    phase: PHASE_03_CONSTRUCTION
+    format: markdown
+    schema_id: aidlc.defect-report
+    schema_version: "1.0.0"
+    default_loading_policy: EAGER
+    id_prefixes: [DEF]
+    required_sections:
+      - Defect Summary
+      - Defects
+    dependencies: [test-cases.md, implementation-report.md]
+
+  - artifact_key: test-results.md
+    artifact_type: TEST_RESULTS
+    owner_agent: qa-agent
+    phase: PHASE_03_CONSTRUCTION
+    format: markdown
+    schema_id: aidlc.test-results
+    schema_version: "1.0.0"
+    default_loading_policy: EAGER
+    id_prefixes: []
+    required_sections:
+      - Execution Metadata
+      - Test Suite Summary
+      - Detailed Case Results
+    dependencies: [test-cases.md, implementation-report.md]
+
+  - artifact_key: qa-report.md
+    artifact_type: QA_REPORT
+    owner_agent: qa-agent
+    phase: PHASE_03_CONSTRUCTION
+    format: markdown
+    schema_id: aidlc.qa-report
+    schema_version: "1.0.0"
+    default_loading_policy: EAGER
+    id_prefixes: []
+    required_sections:
+      - Final Verdict
+      - Acceptance Criteria Verification Summary
+      - Open Risks & Non-Blocking Findings
+      - Recommendation
+    dependencies: [test-results.md, defect-report.md]
+
+  # System / Governance Artifacts (owned by system or human)
+  - artifact_key: approval-manifest.json
+    artifact_type: APPROVAL_MANIFEST
+    owner_agent: system
+    phase: PHASE_01_DISCOVERY
+    format: json
+    schema_id: aidlc.approval-manifest
+    schema_version: "1.0.0"
+    default_loading_policy: METADATA_ONLY
+    id_prefixes: []
+    required_sections: []
+    dependencies: [product-brief.md, requirements.md, user-stories.md, acceptance-criteria.md, business-rules.md]
+
+  - artifact_key: collaboration-record.json
+    artifact_type: COLLABORATION_RECORD
+    owner_agent: system
+    phase: PHASE_02_ARCHITECTURE
+    format: json
+    schema_id: aidlc.collaboration-record
+    schema_version: "1.0.0"
+    default_loading_policy: EAGER
+    id_prefixes: []
+    required_sections: []
+    dependencies: []
+
+  - artifact_key: execution-report.md
+    artifact_type: EXECUTION_REPORT
+    owner_agent: system
+    phase: PHASE_04_DELIVERY
+    format: markdown
+    schema_id: aidlc.execution-report
+    schema_version: "1.0.0"
+    default_loading_policy: SUMMARY
+    id_prefixes: []
+    required_sections:
+      - Delivery Summary
+      - Verified Artifacts & Lineage
+      - Quality Gate & QA Verdict
+      - Git Delivery Metadata
+    dependencies: [approval-manifest.json, qa-report.md, implementation-report.md]

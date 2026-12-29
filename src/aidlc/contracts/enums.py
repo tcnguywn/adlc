@@ -1,0 +1,73 @@
+"""Canonical enumerations for AI-DLC execution, collaboration, and failure contracts."""
+
+from __future__ import annotations
+
+from enum import StrEnum
+
+
+class AgentId(StrEnum):
+    PRODUCT = "product-agent"
+    ARCHITECTURE = "architecture-agent"
+    DEV = "dev-agent"
+    QA = "qa-agent"
+
+
+class PhaseId(StrEnum):
+    DISCOVERY = "PHASE_01_DISCOVERY"
+    ARCHITECTURE = "PHASE_02_ARCHITECTURE"
+    CONSTRUCTION = "PHASE_03_CONSTRUCTION"
+    DELIVERY = "PHASE_04_DELIVERY"
+
+
+class ExecutionStatus(StrEnum):
+    SUCCEEDED = "SUCCEEDED"
+    NEEDS_COLLABORATION = "NEEDS_COLLABORATION"
+    BLOCKED = "BLOCKED"
+    FAILED = "FAILED"
+
+
+class ReasonCode(StrEnum):
+    DEEPSEEK_TIMEOUT = "DEEPSEEK_TIMEOUT"
+    DEEPSEEK_RATE_LIMITED = "DEEPSEEK_RATE_LIMITED"
+    HARNESS_EXECUTION_FAILED = "HARNESS_EXECUTION_FAILED"
+    INVALID_AGENT_OUTPUT = "INVALID_AGENT_OUTPUT"
+    MISSING_CONTEXT = "MISSING_CONTEXT"
+    STALE_ARTIFACT = "STALE_ARTIFACT"
+    CONTEXT_BUDGET_EXCEEDED = "CONTEXT_BUDGET_EXCEEDED"
+    CONFLICTING_DECISIONS = "CONFLICTING_DECISIONS"
+    COLLAB_BUDGET_EXCEEDED = "COLLAB_BUDGET_EXCEEDED"
+    ACTIVITY_INFRA_FAILED = "ACTIVITY_INFRA_FAILED"
+    BUILD_FAILED = "BUILD_FAILED"
+    UNIT_TEST_FAILED = "UNIT_TEST_FAILED"
+    QA_VERIFICATION_FAILED = "QA_VERIFICATION_FAILED"
+    WORKSPACE_CONFLICT = "WORKSPACE_CONFLICT"
+    GIT_COMMIT_FAILED = "GIT_COMMIT_FAILED"
+    SECRET_LEAK_DETECTED = "SECRET_LEAK_DETECTED"
+    RETRY_BUDGET_EXHAUSTED = "RETRY_BUDGET_EXHAUSTED"
+    CANCELLED = "CANCELLED"
+
+
+class LoadingPolicy(StrEnum):
+    EAGER = "EAGER"
+    FILTERED = "FILTERED"
+    SUMMARY = "SUMMARY"
+    METADATA_ONLY = "METADATA_ONLY"
+    ON_DEMAND = "ON_DEMAND"
+
+
+class WorkspaceAccessMode(StrEnum):
+    NONE = "none"
+    READ_ONLY = "read_only"
+    READ_WRITE = "read_write"
+
+
+class ThinkingType(StrEnum):
+    ENABLED = "enabled"
+    DISABLED = "disabled"
+
+
+class ReasoningEffort(StrEnum):
+    NONE = "none"
+    LOW = "low"
+    HIGH = "high"
+    MAX = "max"

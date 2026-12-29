@@ -1,0 +1,33 @@
+schema_version: "1.0.0"
+agent_id: dev-agent
+display_name: "Dev Agent (Fullstack Engineer)"
+primary_phase: PHASE_03_CONSTRUCTION
+prompt_file: dev.md
+workspace_access_mode: read_write
+allowed_write_paths:
+  - src/
+  - tests/unit/
+  - migrations/
+  - pyproject.toml
+  - package.json
+  - requirements.txt
+  - Dockerfile
+  - README.md
+capabilities:
+  - artifact.read
+  - artifact.write
+  - workspace.read
+  - workspace.write
+  - sandbox.build
+  - sandbox.unit_test
+  - collab.request
+  - collab.respond
+owned_artifacts:
+  - task-status.md
+  - implementation-report.md
+  - technical-debt.md
+llm_defaults:
+  model: deepseek-flash
+  thinking_type: enabled
+  reasoning_effort: high
+  max_output_tokens: 16384

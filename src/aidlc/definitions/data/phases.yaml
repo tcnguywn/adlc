@@ -1,0 +1,57 @@
+schema_version: "1.0.0"
+phases:
+  - phase_id: PHASE_01_DISCOVERY
+    name: "Product & Requirement Discovery"
+    order: 1
+    primary_agents:
+      - product-agent
+    human_approval_gate: true
+    deterministic_validation_gate: true
+    required_artifacts:
+      - product-brief.md
+      - requirements.md
+      - user-stories.md
+      - acceptance-criteria.md
+      - business-rules.md
+
+  - phase_id: PHASE_02_ARCHITECTURE
+    name: "System & Technical Architecture"
+    order: 2
+    primary_agents:
+      - architecture-agent
+    human_approval_gate: false
+    deterministic_validation_gate: true
+    required_artifacts:
+      - architecture.md
+      - architecture-decisions.md
+      - module-design.md
+      - api-contracts.yaml
+      - database-design.md
+      - technical-constraints.md
+
+  - phase_id: PHASE_03_CONSTRUCTION
+    name: "Construction (Bounded Dev <-> QA Loop)"
+    order: 3
+    primary_agents:
+      - dev-agent
+      - qa-agent
+    human_approval_gate: false
+    deterministic_validation_gate: true
+    required_artifacts:
+      - task-status.md
+      - implementation-report.md
+      - technical-debt.md
+      - test-plan.md
+      - test-cases.md
+      - defect-report.md
+      - test-results.md
+      - qa-report.md
+
+  - phase_id: PHASE_04_DELIVERY
+    name: "Automated Deterministic Git Delivery"
+    order: 4
+    primary_agents: []
+    human_approval_gate: false
+    deterministic_validation_gate: true
+    required_artifacts:
+      - execution-report.md

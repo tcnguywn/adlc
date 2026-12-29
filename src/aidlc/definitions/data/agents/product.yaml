@@ -1,0 +1,23 @@
+schema_version: "1.0.0"
+agent_id: product-agent
+display_name: "Product Agent (PM & BA)"
+primary_phase: PHASE_01_DISCOVERY
+prompt_file: product.md
+workspace_access_mode: none
+allowed_write_paths: []
+capabilities:
+  - artifact.read
+  - artifact.write
+  - collab.request
+  - collab.respond
+owned_artifacts:
+  - product-brief.md
+  - requirements.md
+  - user-stories.md
+  - acceptance-criteria.md
+  - business-rules.md
+llm_defaults:
+  model: deepseek-flash
+  thinking_type: enabled
+  reasoning_effort: high
+  max_output_tokens: 16384
