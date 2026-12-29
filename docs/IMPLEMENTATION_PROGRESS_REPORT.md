@@ -1,7 +1,7 @@
  # AI-DLC Platform — Báo cáo Tiến độ & Kiến thức Triển khai (M0 → M5)
 
-> **Tài liệu thiết kế gốc:** [AI_DLC_FOUNDATIONAL_SPECIFICATION.md](file:///D:/SDSV/agent-build/docs/AI_DLC_FOUNDATIONAL_SPECIFICATION.md)  
-> **Đặc tả System Prompt:** [SYSTEM_PROMPTS_SPECIFICATION.md](file:///D:/SDSV/agent-build/docs/SYSTEM_PROMPTS_SPECIFICATION.md)  
+> **Tài liệu thiết kế gốc:** [AI_DLC_FOUNDATIONAL_SPECIFICATION.md](file:///D:/AI/agent-build/docs/AI_DLC_FOUNDATIONAL_SPECIFICATION.md)  
+> **Đặc tả System Prompt:** [SYSTEM_PROMPTS_SPECIFICATION.md](file:///D:/AI/agent-build/docs/SYSTEM_PROMPTS_SPECIFICATION.md)  
 > **Mục đích:** Ghi nhận tuần tự từng Milestone ngay sau khi hoàn tất mã nguồn và kiểm thử (`ruff`, `mypy --strict`, `pytest`), giải thích rõ **cái gì đã làm**, **cơ chế vận hành cụ thể**, **điểm kỹ thuật quan trọng cần nắm**, và **tiến độ tổng thể**.
 
 ---
@@ -44,18 +44,18 @@
 
 ### 1. Những gì đã triển khai
 - **Cấu trúc Modular Monolith & Hạ tầng:**
-  - [compose.yaml](file:///D:/SDSV/agent-build/compose.yaml) (6 dịch vụ tối giản: `aidlc-db`, `temporal-db`, `temporal`, `temporal-ui`, `migrate`, `platform-api`, `platform-worker`) và multi-target [Dockerfile](file:///D:/SDSV/agent-build/Dockerfile) (`target: api | worker`).
-  - Lõi dùng chung `src/aidlc/core/`: [config.py](file:///D:/SDSV/agent-build/src/aidlc/core/config.py) (cấu hình DB/Temporal/JWT/Storage/DeepSeek), [exceptions.py](file:///D:/SDSV/agent-build/src/aidlc/core/exceptions.py) (envelope lỗi JSON thống nhất `{"error": {"code", "message", "details"}}`), [logging.py](file:///D:/SDSV/agent-build/src/aidlc/core/logging.py) (JSON structured logs), [security.py](file:///D:/SDSV/agent-build/src/aidlc/core/security.py) (bcrypt + JWT HS256).
+  - [compose.yaml](file:///D:/AI/agent-build/compose.yaml) (6 dịch vụ tối giản: `aidlc-db`, `temporal-db`, `temporal`, `temporal-ui`, `migrate`, `platform-api`, `platform-worker`) và multi-target [Dockerfile](file:///D:/AI/agent-build/Dockerfile) (`target: api | worker`).
+  - Lõi dùng chung `src/aidlc/core/`: [config.py](file:///D:/AI/agent-build/src/aidlc/core/config.py) (cấu hình DB/Temporal/JWT/Storage/DeepSeek), [exceptions.py](file:///D:/AI/agent-build/src/aidlc/core/exceptions.py) (envelope lỗi JSON thống nhất `{"error": {"code", "message", "details"}}`), [logging.py](file:///D:/AI/agent-build/src/aidlc/core/logging.py) (JSON structured logs), [security.py](file:///D:/AI/agent-build/src/aidlc/core/security.py) (bcrypt + JWT HS256).
 - **YAML Source of Truth & Kiểm định toàn vẹn tĩnh (`src/aidlc/definitions/`):**
   - Toàn bộ định nghĩa đóng gói tại `src/aidlc/definitions/data/`: `global.yaml`, `phases.yaml` (4 phase, chỉ Phase 01 bật `human_approval_gate: true`), `agents/{product,architecture,dev,qa}.yaml`, `artifacts/catalog.yaml` (đủ **22 artifact** chuẩn với quyền sở hữu, schema, prefix ID, phụ thuộc và `default_loading_policy`).
-  - [loader.py](file:///D:/SDSV/agent-build/src/aidlc/definitions/loader.py): `_UniqueKeySafeLoader` chặn trùng khóa YAML ngay khi parse.
-  - [integrity.py](file:///D:/SDSV/agent-build/src/aidlc/definitions/integrity.py): 8 luật kiểm định `INT-001`..`INT-008` (đúng 4 Agent, chỉ Phase 01 có human gate, cấm Agent giữ reserved authority, kiểm tra tồn tại file prompt, sở hữu artifact duy nhất, đồ thị phụ thuộc không chu trình, phân quyền workspace cứng QA không đụng `src/` & Dev không đụng `tests/qa/`).
-  - [registry.py](file:///D:/SDSV/agent-build/src/aidlc/definitions/registry.py): tính `definition_revision` (SHA-256 toàn bộ thư mục `data/`) và lệnh CLI `aidlc definitions validate`.
+  - [loader.py](file:///D:/AI/agent-build/src/aidlc/definitions/loader.py): `_UniqueKeySafeLoader` chặn trùng khóa YAML ngay khi parse.
+  - [integrity.py](file:///D:/AI/agent-build/src/aidlc/definitions/integrity.py): 8 luật kiểm định `INT-001`..`INT-008` (đúng 4 Agent, chỉ Phase 01 có human gate, cấm Agent giữ reserved authority, kiểm tra tồn tại file prompt, sở hữu artifact duy nhất, đồ thị phụ thuộc không chu trình, phân quyền workspace cứng QA không đụng `src/` & Dev không đụng `tests/qa/`).
+  - [registry.py](file:///D:/AI/agent-build/src/aidlc/definitions/registry.py): tính `definition_revision` (SHA-256 toàn bộ thư mục `data/`) và lệnh CLI `aidlc definitions validate`.
 - **Cơ sở dữ liệu Miền 9 bảng + Alembic (`src/aidlc/db/`, `migrations/`):**
-  - [models.py](file:///D:/SDSV/agent-build/src/aidlc/db/models.py) & [0001_initial_aidlc_schema.py](file:///D:/SDSV/agent-build/migrations/versions/0001_initial_aidlc_schema.py): đủ 9 bảng (`users`, `projects`, `workflow_runs`, `artifacts`, `artifact_dependencies`, `approval_records`, `collaboration_records`, `execution_attempts`, `workspace_leases`) kèm `UNIQUE(project_id, workflow_id, artifact_key, version)`, `UNIQUE(workflow_id, idempotency_key)` và `CHECK` constraints.
+  - [models.py](file:///D:/AI/agent-build/src/aidlc/db/models.py) & [0001_initial_aidlc_schema.py](file:///D:/AI/agent-build/migrations/versions/0001_initial_aidlc_schema.py): đủ 9 bảng (`users`, `projects`, `workflow_runs`, `artifacts`, `artifact_dependencies`, `approval_records`, `collaboration_records`, `execution_attempts`, `workspace_leases`) kèm `UNIQUE(project_id, workflow_id, artifact_key, version)`, `UNIQUE(workflow_id, idempotency_key)` và `CHECK` constraints.
 - **Cross-Platform `BlobStorage` (`src/aidlc/artifacts/blob_storage.py`):**
   - Giao diện `BlobStorage` Protocol (sẵn sàng hoán đổi sang S3) + `LocalFSBlobStorage` ghi tệp tạm cùng thư mục → `fsync(fd)` → `os.replace()` (atomic trên cả Windows và Linux, chỉ `fsync` thư mục khi `os.name == "posix"` — khắc phục triệt để lỗi `os.open` POSIX-only của hệ thống cũ) + tự động kiểm chứng SHA-256 khi đọc.
-- **Entrypoints:** [main.py](file:///D:/SDSV/agent-build/src/aidlc/api/main.py) (FastAPI `/health` + unified exception handlers) và [worker.py](file:///D:/SDSV/agent-build/src/aidlc/worker.py).
+- **Entrypoints:** [main.py](file:///D:/AI/agent-build/src/aidlc/api/main.py) (FastAPI `/health` + unified exception handlers) và [worker.py](file:///D:/AI/agent-build/src/aidlc/worker.py).
 
 ### 2. Điểm kỹ thuật quan trọng cần lưu ý
 1. **Chống trôi hợp đồng bằng `definition_revision`:** Mọi thay đổi nhỏ nhất trong file YAML hoặc System Prompt đều làm đổi SHA-256 `definition_revision`, giúp truy vết chính xác một workflow đã chạy dưới phiên bản luật nào.
@@ -65,7 +65,7 @@
 ### 3. Kết quả kiểm thử M1
 - `ruff check src tests`: **PASS** (0 lỗi)
 - `mypy src tests` (`strict = true`): **PASS** (34 files, 0 lỗi)
-- `pytest`: **15/15 PASS** (6 test M1 mới tại [test_m1_foundation.py](file:///D:/SDSV/agent-build/tests/unit/test_m1_foundation.py) + 9 test M0)
+- `pytest`: **15/15 PASS** (6 test M1 mới tại [test_m1_foundation.py](file:///D:/AI/agent-build/tests/unit/test_m1_foundation.py) + 9 test M0)
 - `.\.venv\Scripts\aidlc.exe definitions validate`: **valid=true** (4 phases, 4 agents, 22 artifacts)
 
 ---
@@ -74,13 +74,13 @@
 
 ### 1. Những gì đã triển khai
 - **Immutable `ArtifactStore` & Lan truyền `STALE` (`src/aidlc/artifacts/`):**
-  - [store.py](file:///D:/SDSV/agent-build/src/aidlc/artifacts/store.py): Xuất bản artifact bất biến (tăng `version = latest + 1`, đánh dấu bản cũ `SUPERSEDED`, liên kết `supersedes_artifact_id`), chặn ghi trùng bằng `(workflow_id, idempotency_key)` khi Temporal Activity retry, kiểm tra quyền sở hữu `owner_agent`, và kiểm soát chuyển trạng thái hợp lệ (`DRAFT → VALIDATED → APPROVED / STALE / SUPERSEDED / ARCHIVED`).
-  - [stale.py](file:///D:/SDSV/agent-build/src/aidlc/artifacts/stale.py): Duyệt BFS ngược trên đồ thị `artifact_dependencies` — khi một artifact gốc xuất bản phiên bản mới (`v+1`), mọi artifact downstream đang `VALIDATED`/`APPROVED` phụ thuộc trực tiếp **hoặc bắc cầu** (vd: `requirements.md` → `architecture.md` → `module-design.md`) đều bị đánh dấu `STALE` trong cùng transaction DB.
+  - [store.py](file:///D:/AI/agent-build/src/aidlc/artifacts/store.py): Xuất bản artifact bất biến (tăng `version = latest + 1`, đánh dấu bản cũ `SUPERSEDED`, liên kết `supersedes_artifact_id`), chặn ghi trùng bằng `(workflow_id, idempotency_key)` khi Temporal Activity retry, kiểm tra quyền sở hữu `owner_agent`, và kiểm soát chuyển trạng thái hợp lệ (`DRAFT → VALIDATED → APPROVED / STALE / SUPERSEDED / ARCHIVED`).
+  - [stale.py](file:///D:/AI/agent-build/src/aidlc/artifacts/stale.py): Duyệt BFS ngược trên đồ thị `artifact_dependencies` — khi một artifact gốc xuất bản phiên bản mới (`v+1`), mọi artifact downstream đang `VALIDATED`/`APPROVED` phụ thuộc trực tiếp **hoặc bắc cầu** (vd: `requirements.md` → `architecture.md` → `module-design.md`) đều bị đánh dấu `STALE` trong cùng transaction DB.
 - **Pipeline Kiểm định Xác định 3 Tầng (`src/aidlc/validation/`):**
-  - [json_validator.py](file:///D:/SDSV/agent-build/src/aidlc/validation/json_validator.py): Parse JSON nghiêm ngặt (chặn trùng khóa, chặn `NaN`/`Infinity`) + JSON Schema Draft 2020-12 (cấm external `$ref`).
-  - [markdown_profile.py](file:///D:/SDSV/agent-build/src/aidlc/validation/markdown_profile.py): Kiểm tra YAML front-matter bắt buộc, đúng thứ tự các tiêu đề H2 theo catalog, và trích xuất định danh `PREFIX-NNN` duy nhất (báo lỗi nếu trùng ID).
-  - [openapi_validator.py](file:///D:/SDSV/agent-build/src/aidlc/validation/openapi_validator.py): Kiểm tra `api-contracts.yaml` bằng strict YAML loader (cấm duplicate key), xác nhận cấu trúc OpenAPI 3.0/3.1 (`openapi`, `info`, `paths`, HTTP methods, `responses`) và trích xuất `API-NNN` + `x-requirement-ids`.
-  - [cross_refs.py](file:///D:/SDSV/agent-build/src/aidlc/validation/cross_refs.py) & [pipeline.py](file:///D:/SDSV/agent-build/src/aidlc/validation/pipeline.py): Gộp đủ 3 tầng (Ownership + Schema/Profile + Cross-Ref) phát hiện orphan ID (`FR-999` không tồn tại), kiểm tra bao phủ `US-NNN → AC-NNN` và `AC-NNN → TC-NNN` (100%).
+  - [json_validator.py](file:///D:/AI/agent-build/src/aidlc/validation/json_validator.py): Parse JSON nghiêm ngặt (chặn trùng khóa, chặn `NaN`/`Infinity`) + JSON Schema Draft 2020-12 (cấm external `$ref`).
+  - [markdown_profile.py](file:///D:/AI/agent-build/src/aidlc/validation/markdown_profile.py): Kiểm tra YAML front-matter bắt buộc, đúng thứ tự các tiêu đề H2 theo catalog, và trích xuất định danh `PREFIX-NNN` duy nhất (báo lỗi nếu trùng ID).
+  - [openapi_validator.py](file:///D:/AI/agent-build/src/aidlc/validation/openapi_validator.py): Kiểm tra `api-contracts.yaml` bằng strict YAML loader (cấm duplicate key), xác nhận cấu trúc OpenAPI 3.0/3.1 (`openapi`, `info`, `paths`, HTTP methods, `responses`) và trích xuất `API-NNN` + `x-requirement-ids`.
+  - [cross_refs.py](file:///D:/AI/agent-build/src/aidlc/validation/cross_refs.py) & [pipeline.py](file:///D:/AI/agent-build/src/aidlc/validation/pipeline.py): Gộp đủ 3 tầng (Ownership + Schema/Profile + Cross-Ref) phát hiện orphan ID (`FR-999` không tồn tại), kiểm tra bao phủ `US-NNN → AC-NNN` và `AC-NNN → TC-NNN` (100%).
 - **`ContextBuilder` (`src/aidlc/context/builder.py`):**
   - Áp dụng đủ 5 mức `LoadingPolicy` (`EAGER`, `FILTERED` theo ID/section, `SUMMARY` front-matter + H2 + IDs, `METADATA_ONLY` 0 byte nội dung, `ON_DEMAND`).
   - Từ chối ngay nếu thiếu đầu vào bắt buộc (`MISSING_CONTEXT`), gặp artifact `STALE` (`STALE_ARTIFACT`), hoặc vượt ngân sách token (`CONTEXT_BUDGET_EXCEEDED` — **fail-closed**, tuyệt đối không cắt xén im lặng).
@@ -92,7 +92,7 @@
 ### 3. Kết quả kiểm thử M2
 - `ruff check src tests`: **PASS** (0 lỗi)
 - `mypy src tests` (`strict = true`): **PASS** (45 files, 0 lỗi)
-- `pytest`: **18/18 PASS** (bổ sung [test_m2_artifacts_validation_context.py](file:///D:/SDSV/agent-build/tests/unit/test_m2_artifacts_validation_context.py))
+- `pytest`: **18/18 PASS** (bổ sung [test_m2_artifacts_validation_context.py](file:///D:/AI/agent-build/tests/unit/test_m2_artifacts_validation_context.py))
 
 ---
 
@@ -117,7 +117,7 @@
 ### 3. Kết quả kiểm thử M3
 - `ruff check src tests`: **PASS** (0 lỗi)
 - `mypy src tests` (`strict = true`): **PASS** (50 files, 0 lỗi)
-- `pytest`: **21/21 PASS** (`7.19s`, gồm 3 bài test Temporal Workflow thật tại [test_m3_temporal_workflow.py](file:///D:/SDSV/agent-build/tests/workflow/test_m3_temporal_workflow.py))
+- `pytest`: **21/21 PASS** (`7.19s`, gồm 3 bài test Temporal Workflow thật tại [test_m3_temporal_workflow.py](file:///D:/AI/agent-build/tests/workflow/test_m3_temporal_workflow.py))
 
 ---
 
@@ -144,7 +144,7 @@
 ### 3. Kết quả kiểm thử M4
 - `ruff check src tests`: **PASS** (0 lỗi)
 - `mypy src tests` (`strict = true`): **PASS** (56 files, 0 lỗi)
-- `pytest`: **24/24 PASS** (`8.00s`, bổ sung [test_m4_workspace_sandbox_git.py](file:///D:/SDSV/agent-build/tests/unit/test_m4_workspace_sandbox_git.py))
+- `pytest`: **24/24 PASS** (`8.00s`, bổ sung [test_m4_workspace_sandbox_git.py](file:///D:/AI/agent-build/tests/unit/test_m4_workspace_sandbox_git.py))
 
 ---
 
@@ -155,16 +155,16 @@
   - Giao diện `WorkflowBridge` Protocol + `TemporalWorkflowBridge` kết nối `platform-api` với Temporal Server (`start_workflow`, `query get_status`, `execute_update submit_requirement_approval`, `signal resume_intervention/abort`).
   - Dependency JWT `get_current_user` xác thực Bearer token và kiểm tra tài khoản active.
 - **Đầy đủ bộ REST API `/api/v1/*` (`src/aidlc/api/routers/`):**
-  - [auth.py](file:///D:/SDSV/agent-build/src/aidlc/api/routers/auth.py): `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `GET /api/v1/users/me`.
-  - [projects.py](file:///D:/SDSV/agent-build/src/aidlc/api/routers/projects.py): `POST /api/v1/projects`, `GET /api/v1/projects`, `GET /api/v1/projects/{project_id}` (chặn truy cập chéo user).
-  - [workflows.py](file:///D:/SDSV/agent-build/src/aidlc/api/routers/workflows.py):
+  - [auth.py](file:///D:/AI/agent-build/src/aidlc/api/routers/auth.py): `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `GET /api/v1/users/me`.
+  - [projects.py](file:///D:/AI/agent-build/src/aidlc/api/routers/projects.py): `POST /api/v1/projects`, `GET /api/v1/projects`, `GET /api/v1/projects/{project_id}` (chặn truy cập chéo user).
+  - [workflows.py](file:///D:/AI/agent-build/src/aidlc/api/routers/workflows.py):
     - `POST /api/v1/projects/{project_id}/workflows` → `202 Accepted` + khởi chạy `AiDlcCycleWorkflow`.
     - `GET /api/v1/workflows/{workflow_id}` → hợp nhất read-model DB + live Temporal query `get_status()`.
     - `POST /api/v1/workflows/{workflow_id}/approval` → chuyển tiếp `@workflow.update submit_requirement_approval`, trả **`409 Conflict` (`STALE_APPROVAL`)** nếu lệch SHA-256, và ghi `ApprovalRecordModel` khi chấp thuận.
     - `POST /api/v1/workflows/{workflow_id}/intervention` → chỉ mở khi workflow ở `NEEDS_INTERVENTION`.
     - `GET /api/v1/workflows/{workflow_id}/artifacts` (hỗ trợ `latest_only`, lọc `status=STALE`) & `GET /api/v1/workflows/{workflow_id}/artifacts/{artifact_id}/content` (xác minh SHA-256 trước khi trả).
     - `GET /api/v1/workflows/{workflow_id}/collaborations` & `GET /api/v1/workflows/{workflow_id}/delivery`.
-  - [main.py](file:///D:/SDSV/agent-build/src/aidlc/api/main.py): Gắn đầy đủ các router + chuẩn hóa 1 định dạng lỗi JSON thống nhất `{"error": {"code", "message", "details"}}` cho cả lỗi nghiệp vụ lẫn 401/403/404/409.
+  - [main.py](file:///D:/AI/agent-build/src/aidlc/api/main.py): Gắn đầy đủ các router + chuẩn hóa 1 định dạng lỗi JSON thống nhất `{"error": {"code", "message", "details"}}` cho cả lỗi nghiệp vụ lẫn 401/403/404/409.
 - **Nối hoàn chỉnh `platform-worker` (`src/aidlc/worker.py`):**
   - Tự chọn `DeepSeekHarnessAdapter` (`AIDLC_HARNESS_MODE=live`, mặc định) hoặc `FixtureHarnessAdapter` (`AIDLC_HARNESS_MODE=fixture`), đăng ký `AiDlcCycleWorkflow` và đầy đủ 6 Activities lên Temporal `task_queue`.
 - **Kiểm thử End-to-End (`tests/integration/test_m5_api_e2e.py`):**

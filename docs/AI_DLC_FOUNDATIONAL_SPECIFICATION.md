@@ -1,6 +1,6 @@
 # AI_DLC_FOUNDATIONAL_SPECIFICATION — Đặc tả Kiến trúc & Vận hành Nền tảng AI-DLC Mới
 
-> **Vai trò tài liệu:** Bản thiết kế kiến trúc nền tảng (Foundational System & Operating Specification) cho một **nền tảng AI-DLC hoàn toàn mới** theo hướng MVP tinh gọn, tự trị có kiểm soát, tái sử dụng có chọn lọc các mẫu kiến trúc đã kiểm chứng từ [PROJECT_CONTEXT_SPECIFICATION.md](file:///D:/SDSV/agent-build/docs/PROJECT_CONTEXT_SPECIFICATION.md) mà **không sao chép logic đặc thù 8 Agent / 36 Task cũ**.
+> **Vai trò tài liệu:** Bản thiết kế kiến trúc nền tảng (Foundational System & Operating Specification) cho một **nền tảng AI-DLC hoàn toàn mới** theo hướng MVP tinh gọn, tự trị có kiểm soát, tái sử dụng có chọn lọc các mẫu kiến trúc đã kiểm chứng từ [PROJECT_CONTEXT_SPECIFICATION.md](file:///D:/AI/agent-build/docs/PROJECT_CONTEXT_SPECIFICATION.md) mà **không sao chép logic đặc thù 8 Agent / 36 Task cũ**.
 >
 > **Ngày thiết kế:** 2026-12-29  
 > **Quy ước phân loại quyết định:**
@@ -9,7 +9,7 @@
 > - `[RECOMMENDED]`: Đề xuất kỹ thuật tối ưu cho MVP, có thể điều chỉnh sau PoC.
 > - `[OPEN QUESTION]`: Điểm thiết kế chưa chốt do phụ thuộc vào đặc tính thực tế của DeepSeek Harness được fork hoặc chính sách nội bộ.
 >
-> **Tài liệu đi kèm:** Đặc tả lắp ghép prompt tại [SYSTEM_PROMPTS_SPECIFICATION.md](file:///D:/SDSV/agent-build/docs/SYSTEM_PROMPTS_SPECIFICATION.md) và 5 tệp System Prompt đã tách độc lập tại `src/aidlc/definitions/data/prompts/` (`global.md`, `product.md`, `architecture.md`, `dev.md`, `qa.md`).
+> **Tài liệu đi kèm:** Đặc tả lắp ghép prompt tại [SYSTEM_PROMPTS_SPECIFICATION.md](file:///D:/AI/agent-build/docs/SYSTEM_PROMPTS_SPECIFICATION.md) và 5 tệp System Prompt đã tách độc lập tại `src/aidlc/definitions/data/prompts/` (`global.md`, `product.md`, `architecture.md`, `dev.md`, `qa.md`).
 >
 > **Các quyết định triển khai đã chốt (`[CONFIRMED]`):**
 > - **Forked Harness:** `https://github.com/deepseek-ai/deepseek-harness.git` (`dsh`, MIT, TypeScript/Node + `pnpm`, kiến trúc plugin **Cordis**, hỗ trợ `--profile headless`).
@@ -174,7 +174,7 @@ Thay vì viết 1 prompt khổng lồ trùng lặp cho từng Agent, hệ thốn
 2. **Ngôn ngữ Prompt bằng Tiếng Anh chuẩn kỹ thuật:** Toàn bộ 5 System Prompt lõi viết bằng tiếng Anh rõ ràng, mệnh lệnh dứt khoát, định nghĩa chính xác định dạng ID (`FR-NNN`, `US-NNN`, `AC-NNN`, `BR-NNN`, `ADR-NNN`, `MOD-NNN`, `TASK-NNN`, `TC-NNN`, `DEF-NNN`), trong khi nội dung tài liệu nghiệp vụ đầu ra có thể tuân theo ngôn ngữ yêu cầu người dùng (`project_language` trong `ProjectInput`).
 3. **Không nhồi luật kiểm định vào lời nhắc thay cho mã xác định:** Prompt hướng dẫn Agent tạo cấu trúc hợp lệ để giảm tỷ lệ retry, nhưng **mọi điều kiện bắt buộc** (schema, ID traceability, quyền sửa tệp, pass test) đều được kiểm tra bằng mã Python/Docker bên ngoài mô hình.
 4. **Chống tự suy diễn & chống tự duyệt:** Mỗi Agent prompt đều có phần `Explicit Prohibitions` và `When to Collaborate vs Proceed Independently` để Agent biết chính xác khi nào phải phát `CollaborationRequest`, khi nào đánh dấu `[ASSUMPTION]`, và khi nào báo `BLOCKED`.
-5. **Tách biệt 5 Tệp Prompt độc lập:** Nội dung đầy đủ của **Global Platform System Prompt** và **4 Agent System Prompts** đã được tách sẵn thành 5 tệp độc lập tại `src/aidlc/definitions/data/prompts/` (`global.md`, `product.md`, `architecture.md`, `dev.md`, `qa.md`), kèm chỉ mục lắp ghép tại [SYSTEM_PROMPTS_SPECIFICATION.md](file:///D:/SDSV/agent-build/docs/SYSTEM_PROMPTS_SPECIFICATION.md).
+5. **Tách biệt 5 Tệp Prompt độc lập:** Nội dung đầy đủ của **Global Platform System Prompt** và **4 Agent System Prompts** đã được tách sẵn thành 5 tệp độc lập tại `src/aidlc/definitions/data/prompts/` (`global.md`, `product.md`, `architecture.md`, `dev.md`, `qa.md`), kèm chỉ mục lắp ghép tại [SYSTEM_PROMPTS_SPECIFICATION.md](file:///D:/AI/agent-build/docs/SYSTEM_PROMPTS_SPECIFICATION.md).
 
 ---
 

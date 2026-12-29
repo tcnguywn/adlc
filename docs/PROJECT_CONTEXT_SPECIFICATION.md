@@ -1,6 +1,6 @@
 # PROJECT_CONTEXT_SPECIFICATION — Đặc tả Ngữ cảnh Kiến trúc Dự án AI-DLC
 
-> **Mục đích tài liệu:** Tài liệu Đặc tả Ngữ cảnh Dự án (Project Context Specification) được trích xuất trực tiếp từ mã nguồn và hệ thống tài liệu của kho lưu trữ `d:\SDSV\AIDLC\AI-DLC` nhằm làm đầu vào chuẩn để thiết kế một dự án AI-DLC mới từ đầu, tách biệt rõ ràng các **mẫu kiến trúc tái sử dụng (Reusable Patterns)** khỏi **logic đặc thù dự án (Project-Specific Logic)** và chỉ rõ các **khoảng trống thực thi**.
+> **Mục đích tài liệu:** Tài liệu Đặc tả Ngữ cảnh Dự án (Project Context Specification) được trích xuất trực tiếp từ mã nguồn và hệ thống tài liệu của kho lưu trữ `d:\AI\AIDLC\AI-DLC` nhằm làm đầu vào chuẩn để thiết kế một dự án AI-DLC mới từ đầu, tách biệt rõ ràng các **mẫu kiến trúc tái sử dụng (Reusable Patterns)** khỏi **logic đặc thù dự án (Project-Specific Logic)** và chỉ rõ các **khoảng trống thực thi**.
 >
 > **Ngày phân tích:** 2026-12-29  
 > **Quy ước nhãn độ tin cậy (Confidence Labels):**
@@ -13,7 +13,7 @@
 
 ## 1. Tóm tắt điều hành (Executive Summary)
 
-Kho lưu trữ `d:\SDSV\AIDLC\AI-DLC` triển khai **ATC AI-DLC / ADLC (AI-Driven / Agentic Development Life Cycle)** — một nền tảng tự động hoá vòng đời phát triển phần mềm có kiểm soát bởi con người (Human-in-the-Loop, Spec-Driven, Agile) (`VERIFIED`: `README.md`, `project_requirement.md`, `agent_runtime/src/adlc/`).
+Kho lưu trữ `d:\AI\AIDLC\AI-DLC` triển khai **ATC AI-DLC / ADLC (AI-Driven / Agentic Development Life Cycle)** — một nền tảng tự động hoá vòng đời phát triển phần mềm có kiểm soát bởi con người (Human-in-the-Loop, Spec-Driven, Agile) (`VERIFIED`: `README.md`, `project_requirement.md`, `agent_runtime/src/adlc/`).
 
 Về mặt thực thi thực tế, kho lưu trữ gồm **3 thành phần tách biệt rõ rệt về mức độ hoàn thiện** (`VERIFIED`):
 
@@ -93,7 +93,7 @@ Về mặt thực thi thực tế, kho lưu trữ gồm **3 thành phần tách 
 ### 3.1 Cây thư mục và trách nhiệm (`VERIFIED`)
 
 ```text
-d:\SDSV\AIDLC\AI-DLC\
+d:\AI\AIDLC\AI-DLC\
 ├── AGENTS.md                         # Quy tắc làm việc cho coding agents (có 1 số mục cũ so với repo)
 ├── README.md                         # Giới thiệu dự án (chủ yếu mô tả backend/)
 ├── compose.yaml                      # Docker Compose 8 services: adlc-db, postgres, temporal, temporal-ui, migrate, agent-api, agent-worker, web
@@ -980,7 +980,7 @@ Các thành phần sau **không có đủ bằng chứng triển khai trong kho 
 
 ## 20. Danh mục tham chiếu mã nguồn (Source Code Reference Index)
 
-| Nhóm kiến trúc | Đường dẫn tệp (tương đối từ `d:\SDSV\AIDLC\AI-DLC\`) | Symbol / Thành phần cốt lõi |
+| Nhóm kiến trúc | Đường dẫn tệp (tương đối từ `d:\AI\AIDLC\AI-DLC\`) | Symbol / Thành phần cốt lõi |
 |---|---|---|
 | **Hạ tầng & Compose** | `compose.yaml`, `agent_runtime/Dockerfile`, `agent_runtime/scripts/smoke.sh`, `frontend/Dockerfile` | 8 services Docker Compose, healthcheck, migration one-shot |
 | **Entry Points Runtime** | `agent_runtime/src/adlc/{api,worker,cli,readiness,database,config}.py` | `app`, `worker.main`, `cli.main`, `render_reference_docs`, `Settings`, `create_session_factory` |
