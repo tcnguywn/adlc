@@ -30,11 +30,11 @@ class ThinkingConfig(StrictModel):
 
 
 class LLMProfile(StrictModel):
-    """Configurable LLM execution profile (defaults to DeepSeek-V4.1-Flash)."""
+    """Configurable LLM execution profile (defaults to `qwen4-35b`)."""
 
-    provider: str = "deepseek"
+    provider: str = "qwen"
     base_url: str = "https://api.deepseek.com"
-    model: str = "deepseek-flash"
+    model: str = "qwen4-35b"
     thinking: ThinkingConfig = Field(default_factory=ThinkingConfig)
     reasoning_effort: ReasoningEffort = ReasoningEffort.HIGH
     max_output_tokens: int = Field(default=16384, ge=256, le=65536)

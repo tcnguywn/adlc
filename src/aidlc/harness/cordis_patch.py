@@ -30,7 +30,6 @@ ALWAYS_DISABLED_ROWS: tuple[str, ...] = (
     "tool-agent-team",
     "tool-goal",
     "tool-todo",
-    "tool-skill",
     "tool-web",
 )
 
@@ -65,6 +64,84 @@ def resolve_dsh_permission_mode(access_mode: WorkspaceAccessMode) -> str:
     return "read-only"
 
 
+def _build_llm_route_entry(
+    request: AgentExecutionRequest,
+    cfg: PlatformSettings,
+) -> dict[str, Any]:
+    """Emit either `llm-pi-ai` (multi-provider/OpenAI-compatible) or direct `llm-deepseek` config."""
+    if cfg.deepseek_cordis_llm_row_id == "llm-pi-ai":
+        provider_profile: dict[str, Any] = {
+            "displayName": cfg.deepseek_cordis_provider,
+            "apiKeyEnv": cfg.deepseek_api_key_env,
+            "api": cfg.llm_wire_api,
+            "baseURL": request.llm_profile.base_url,
+            "models": [
+                {
+                    "id": request.llm_profile.model,
+                    "name": request.llm_profile.model,
+                    "contextWindow": cfg.llm_context_window,
+                    "maxTokens": request.llm_profile.max_output_tokens,
+                    "reasoningEfforts": {
+                        "off": None,
+                        "low": "low",
+                        "medium": "medium",
+                        "high": "high",
+                    },
+                }
+            ],
+        }
+        if cfg.llm_thinking_format.strip():
+            provider_profile["compat"] = {"thinkingFormat": cfg.llm_thinking_format.strip()}
+        return {
+            "id": "llm-pi-ai",
+            "config": {
+                "providers": {
+                    cfg.deepseek_cordis_provider: provider_profile,
+                }
+            },
+        }
+
+    return {
+        "id": cfg.deepseek_cordis_llm_row_id,
+        "config": {
+            "baseURL": request.llm_profile.base_url,
+            "apiKeyEnv": cfg.deepseek_api_key_env,
+        },
+    }
+
+
+def _build_skill_entries(
+    request: AgentExecutionRequest,
+    cfg: PlatformSettings,
+) -> list[dict[str, Any]]:
+    """Configure `skill-filesystem` + `tool-skill` to combine harness and custom AI-DLC skills."""
+    if not cfg.skills_enabled:
+        return [{"id": "tool-skill", "disabled": True}]
+
+    custom_dirs = [str(path) for path in cfg.resolve_skill_dirs(request.agent_id)]
+    entries: list[dict[str, Any]] = [
+        {
+            "id": "skill-filesystem",
+            "config": {
+                "includeDefaultRoots": cfg.skills_include_harness_defaults,
+                "customSkillDirs": custom_dirs,
+                "watch": False,
+            },
+        }
+    ]
+    excluded = cfg.get_excluded_skills()
+    if excluded:
+        entries.append(
+            {
+                "id": "tool-skill",
+                "config": {
+                    "excludedSkills": excluded,
+                },
+            }
+        )
+    return entries
+
+
 def build_cordis_patch_entries(
     request: AgentExecutionRequest,
     assembled: AssembledPrompt,
@@ -77,8 +154,9 @@ def build_cordis_patch_entries(
     allow_shell = bool(caps & SHELL_CAPABILITIES)
     allow_fs = bool(caps & FS_CAPABILITIES)
 
+    disabled_effort = "off" if cfg.deepseek_cordis_llm_row_id == "llm-pi-ai" else ReasoningEffort.NONE.value
     reasoning_effort = (
-        ReasoningEffort.NONE.value
+        disabled_effort
         if request.llm_profile.thinking.type == ThinkingType.DISABLED
         else request.llm_profile.reasoning_effort.value
     )
@@ -101,14 +179,10 @@ def build_cordis_patch_entries(
                 "reasoningEffort": reasoning_effort,
             },
         },
-        {
-            "id": cfg.deepseek_cordis_llm_row_id,
-            "config": {
-                "baseURL": request.llm_profile.base_url,
-                "apiKeyEnv": cfg.deepseek_api_key_env,
-            },
-        },
+        _build_llm_route_entry(request, cfg),
     ]
+
+    entries.extend(_build_skill_entries(request, cfg))
 
     # Disable telemetry, subagents, web, plan-mode, and repo instruction auto-loading
     for row_id in ALWAYS_DISABLED_ROWS:

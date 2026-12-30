@@ -283,10 +283,14 @@ class DeepSeekHarnessAdapter:
             "harness_deps_installed": str(deps_installed),
             "deepseek_api_key_configured": str(has_key),
             "api_key_env": self._settings.deepseek_api_key_env,
+            "cordis_llm_row_id": self._settings.deepseek_cordis_llm_row_id,
             "cordis_provider": self._settings.deepseek_cordis_provider,
+            "skills_enabled": str(self._settings.skills_enabled),
+            "skills_include_harness_defaults": str(self._settings.skills_include_harness_defaults),
+            "skills_root": str(self._settings.get_skills_root()),
             "resolved_command": " ".join(base_cmd),
-            "model": self._settings.deepseek_model,
-            "base_url": self._settings.deepseek_base_url,
+            "model": self._settings.get_llm_model(),
+            "base_url": self._settings.get_llm_base_url(),
         }
 
         healthy = node_ok and harness_present and bin_js_built and deps_installed and has_key
@@ -349,6 +353,9 @@ class DeepSeekHarnessAdapter:
             run_cwd = str(workspace_root)
         else:
             run_cwd = str(staging_dir)
+        if self._settings.skills_enabled:
+            for skill_dir in self._settings.resolve_skill_dirs(request.agent_id):
+                cmd.extend(["--add-dir", str(skill_dir)])
         cmd.append("-")
 
         extra_env: dict[str, str] = {}

@@ -31,9 +31,9 @@ conflict_precedence:
   - PHASE_03_IMPLEMENTATION_AND_TESTS
 
 default_llm:
-  provider: deepseek
-  base_url: "https://api.deepseek.com"
-  model: deepseek-flash
+  provider: qwen
+  base_url: "https://dashscope-intl.aliyuncs.com/compatible-mode/v1"
+  model: qwen4-35b
   thinking_type: enabled
   reasoning_effort: high
   max_output_tokens: 16384

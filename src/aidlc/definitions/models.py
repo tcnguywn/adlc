@@ -25,7 +25,7 @@ class BudgetConfig(StrictDefModel):
 
 
 class DefaultLLMDef(StrictDefModel):
-    provider: Literal["deepseek"]
+    provider: str
     base_url: str
     model: str
     thinking_type: ThinkingType

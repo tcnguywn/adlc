@@ -21,7 +21,7 @@ owned_artifacts:
   - test-results.md
   - qa-report.md
 llm_defaults:
-  model: deepseek-flash
+  model: qwen4-35b
   thinking_type: enabled
   reasoning_effort: high
   max_output_tokens: 16384

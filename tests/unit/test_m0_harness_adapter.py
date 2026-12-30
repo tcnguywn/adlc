@@ -71,7 +71,7 @@ def _make_request(
         project_language="vi",
         task_directive="Generate MVP product brief.",
         llm_profile=LLMProfile(
-            model="deepseek-flash",
+            model="qwen4-35b",
             thinking=ThinkingConfig(type=thinking_type),
             reasoning_effort=reasoning_effort,
         ),
@@ -108,21 +108,36 @@ def test_prompt_assembler_loads_all_four_agents_without_mixing(tmp_path: Path) -
     assert "qa-agent` (Senior QA" not in assembled.system_prefix
 
 
-def test_cordis_patch_enforces_capability_allowlist_and_deepseek_flash(tmp_path: Path) -> None:
+def test_cordis_patch_enforces_capability_allowlist_and_qwen_pi_ai(tmp_path: Path) -> None:
     assembler = PromptAssembler()
+    default_settings = PlatformSettings.model_validate({})
 
-    # Product agent: no shell tools allowed
+    # Product agent: no shell tools allowed; default model is qwen4-35b routed via llm-pi-ai
     prod_req = _make_request(tmp_path, agent_id=AgentId.PRODUCT, capabilities=["artifact.read", "artifact.write"])
-    prod_entries = build_cordis_patch_entries(prod_req, assembler.assemble(prod_req))
+    prod_entries = build_cordis_patch_entries(prod_req, assembler.assemble(prod_req), settings=default_settings)
     by_id = {entry["id"]: entry for entry in prod_entries}
 
     assert by_id["system-prompt"]["config"]["includeHarnessIdentity"] is False
     assert "{{" not in by_id["system-prompt"]["config"]["personaPrefix"]
     assert by_id["agent-default-model"]["config"] == {
-        "provider": "deepseek-official",
-        "model": "deepseek-flash",
+        "provider": "qwen-openai",
+        "model": "qwen4-35b",
         "reasoningEffort": "high",
     }
+    pi_ai_provider = by_id["llm-pi-ai"]["config"]["providers"]["qwen-openai"]
+    assert pi_ai_provider["api"] == "openai-completions"
+    assert pi_ai_provider["apiKeyEnv"] == "LLM_API_KEY"
+    assert pi_ai_provider["compat"] == {"thinkingFormat": "qwen"}
+    assert pi_ai_provider["models"][0]["id"] == "qwen4-35b"
+
+    # Skills enabled by default: combines harness defaults + agent-specific & shared custom dirs
+    skill_fs = by_id["skill-filesystem"]["config"]
+    assert skill_fs["includeDefaultRoots"] is True
+    assert skill_fs["watch"] is False
+    assert any(p.endswith("product-agent") for p in skill_fs["customSkillDirs"])
+    assert any(p.endswith("shared") for p in skill_fs["customSkillDirs"])
+    assert "tool-skill" not in by_id  # enabled (not disabled)
+
     assert by_id["session-log-deepseek"]["disabled"] is True
     assert by_id["session-telemetry-otel"]["disabled"] is True
     assert by_id["tool-bash"]["disabled"] is True
@@ -138,11 +153,12 @@ def test_cordis_patch_enforces_capability_allowlist_and_deepseek_flash(tmp_path:
         capabilities=["artifact.read", "workspace.write", "sandbox.unit_test"],
         thinking_type=ThinkingType.DISABLED,
     )
-    dev_entries = build_cordis_patch_entries(dev_req, assembler.assemble(dev_req))
+    dev_entries = build_cordis_patch_entries(dev_req, assembler.assemble(dev_req), settings=default_settings)
     dev_by_id = {entry["id"]: entry for entry in dev_entries}
-    assert dev_by_id["agent-default-model"]["config"]["reasoningEffort"] == "none"
+    assert dev_by_id["agent-default-model"]["config"]["reasoningEffort"] == "off"
     assert "tool-bash" not in dev_by_id
     assert "tool-pwsh" not in dev_by_id
+    assert any(p.endswith("dev-agent") for p in dev_by_id["skill-filesystem"]["config"]["customSkillDirs"])
 
 
 def test_ndjson_parser_matches_upstream_json_stream_contract() -> None:
@@ -382,26 +398,29 @@ for i in range(10):
 def test_centralized_settings_propagate_to_llm_profile_cordis_and_env(tmp_path: Path) -> None:
     from aidlc.harness.process_guard import build_isolated_harness_env
 
-    settings = PlatformSettings(
-        LLM_PROVIDER="custom-proxy",
-        LLM_API_KEY=SecretStr("sk-centralized-override-key"),
-        DEEPSEEK_API_KEY=SecretStr("sk-fallback-key"),
-        DEEPSEEK_API_KEY_ENV="CUSTOM_LLM_API_KEY",
-        DEEPSEEK_BASE_URL="https://proxy.example.internal/v1",
-        DEEPSEEK_MODEL="deepseek-custom-v4",
-        DEEPSEEK_CORDIS_PROVIDER="custom-cordis-provider",
-        DEEPSEEK_CORDIS_LLM_ROW_ID="llm-custom",
-        LLM_THINKING_TYPE=ThinkingType.DISABLED,
-        LLM_REASONING_EFFORT=ReasoningEffort.LOW,
-        LLM_MAX_OUTPUT_TOKENS=4096,
-        AIDLC_HARNESS_DEFAULT_TIMEOUT_SECONDS=120,
+    settings = PlatformSettings.model_validate(
+        {
+            "LLM_PROVIDER": "custom-proxy",
+            "LLM_API_KEY": SecretStr("sk-centralized-override-key"),
+            "LLM_BASE_URL": "https://proxy.example.internal/v1",
+            "LLM_MODEL": "qwen4-35b-custom",
+            "DEEPSEEK_API_KEY": SecretStr("sk-fallback-key"),
+            "DEEPSEEK_API_KEY_ENV": "CUSTOM_LLM_API_KEY",
+            "DEEPSEEK_CORDIS_PROVIDER": "custom-cordis-provider",
+            "DEEPSEEK_CORDIS_LLM_ROW_ID": "llm-deepseek",
+            "LLM_THINKING_TYPE": ThinkingType.DISABLED,
+            "LLM_REASONING_EFFORT": ReasoningEffort.LOW,
+            "LLM_MAX_OUTPUT_TOKENS": 4096,
+            "AIDLC_HARNESS_DEFAULT_TIMEOUT_SECONDS": 120,
+            "AIDLC_SKILLS_ENABLED": False,
+        }
     )
 
     assert settings.get_llm_api_key() == "sk-centralized-override-key"
     profile = settings.build_llm_profile()
     assert profile.provider == "custom-proxy"
     assert profile.base_url == "https://proxy.example.internal/v1"
-    assert profile.model == "deepseek-custom-v4"
+    assert profile.model == "qwen4-35b-custom"
     assert profile.thinking.type == ThinkingType.DISABLED
     assert profile.max_output_tokens == 4096
 
@@ -416,13 +435,15 @@ def test_centralized_settings_propagate_to_llm_profile_cordis_and_env(tmp_path: 
 
     assert by_id["agent-default-model"]["config"] == {
         "provider": "custom-cordis-provider",
-        "model": "deepseek-custom-v4",
+        "model": "qwen4-35b-custom",
         "reasoningEffort": "none",
     }
-    assert by_id["llm-custom"]["config"] == {
+    assert by_id["llm-deepseek"]["config"] == {
         "baseURL": "https://proxy.example.internal/v1",
         "apiKeyEnv": "CUSTOM_LLM_API_KEY",
     }
+    assert by_id["tool-skill"]["disabled"] is True
+    assert "skill-filesystem" not in by_id
 
     env = build_isolated_harness_env(
         deepseek_api_key=settings.get_llm_api_key(),
@@ -432,4 +453,42 @@ def test_centralized_settings_propagate_to_llm_profile_cordis_and_env(tmp_path: 
     )
     assert env["CUSTOM_LLM_API_KEY"] == "sk-centralized-override-key"
     assert env["DEEPSEEK_BASE_URL"] == "https://proxy.example.internal/v1"
+
+
+def test_bundled_agent_skills_have_valid_dsh_frontmatter_and_exclusions(tmp_path: Path) -> None:
+    import re
+
+    import yaml
+
+    settings = PlatformSettings.model_validate(
+        {
+            "AIDLC_SKILLS_ENABLED": True,
+            "AIDLC_SKILLS_INCLUDE_HARNESS_DEFAULTS": False,
+            "AIDLC_SKILLS_EXCLUDED": "unwanted-skill, legacy-skill",
+        }
+    )
+    skill_name_re = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+
+    for agent_id in AgentId:
+        dirs = settings.resolve_skill_dirs(agent_id)
+        assert len(dirs) >= 2
+        skill_files = [f for d in dirs for f in d.rglob("SKILL.md")]
+        assert len(skill_files) >= 2
+        for skill_file in skill_files:
+            raw = skill_file.read_text(encoding="utf-8")
+            assert raw.startswith("---\n")
+            _, fm_text, body = raw.split("---", 2)
+            fm = yaml.safe_load(fm_text)
+            assert isinstance(fm, dict)
+            assert skill_name_re.match(fm["name"])
+            assert isinstance(fm["description"], str) and fm["description"].strip()
+            assert body.strip()
+
+    assembler = PromptAssembler()
+    req = _make_request(tmp_path, agent_id=AgentId.QA)
+    entries = build_cordis_patch_entries(req, assembler.assemble(req), settings=settings)
+    by_id = {entry["id"]: entry for entry in entries}
+    assert by_id["skill-filesystem"]["config"]["includeDefaultRoots"] is False
+    assert by_id["tool-skill"]["config"]["excludedSkills"] == ["unwanted-skill", "legacy-skill"]
+
 
