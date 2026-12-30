@@ -7,6 +7,7 @@ from typing import Any
 
 import yaml
 
+from aidlc.adapters.prompt_assembler import AssembledPrompt
 from aidlc.contracts import (
     AgentExecutionRequest,
     ReasoningEffort,
@@ -14,7 +15,6 @@ from aidlc.contracts import (
     WorkspaceAccessMode,
 )
 from aidlc.core.config import PlatformSettings
-from aidlc.harness.prompt_assembler import AssembledPrompt
 
 # Verified row IDs from `packages/bundle/base/cordis.patch.yml` (commit a27af8b)
 ALWAYS_DISABLED_ROWS: tuple[str, ...] = (
@@ -90,7 +90,7 @@ def _build_llm_route_entry(
                 }
             ],
         }
-        if cfg.llm_thinking_format.strip():
+        if cfg.llm_thinking_format.strip() and not cfg.is_gemini_provider():
             provider_profile["compat"] = {"thinkingFormat": cfg.llm_thinking_format.strip()}
         return {
             "id": "llm-pi-ai",

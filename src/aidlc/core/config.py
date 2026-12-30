@@ -12,6 +12,9 @@ from aidlc.contracts.enums import AgentId, ReasoningEffort, ThinkingType
 from aidlc.contracts.execution import ExecutionBudget, LLMProfile, ThinkingConfig
 
 DEFAULT_SKILLS_ROOT = Path(__file__).resolve().parent.parent / "definitions" / "data" / "skills"
+GEMINI_OPENAI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai"
+GEMINI_DEFAULT_MODEL = "gemini-2.5-flash"
+_GEMINI_PROVIDERS = frozenset({"gemini", "google", "google-gemini"})
 
 
 def _split_csv_or_semicolon(raw: str) -> list[str]:
@@ -30,8 +33,13 @@ class PlatformSettings(BaseSettings):
     # --- LLM & API Key Configuration ---
     llm_provider: str = Field(default="qwen", alias="LLM_PROVIDER")
     llm_api_key: SecretStr | None = Field(default=None, alias="LLM_API_KEY")
+    gemini_api_key: SecretStr | None = Field(default=None, alias="GEMINI_API_KEY")
     llm_base_url: str | None = Field(default=None, alias="LLM_BASE_URL")
     llm_model: str | None = Field(default=None, alias="LLM_MODEL")
+    llm_fallback_provider: str | None = Field(default=None, alias="LLM_FALLBACK_PROVIDER")
+    llm_fallback_base_url: str | None = Field(default=None, alias="LLM_FALLBACK_BASE_URL")
+    llm_fallback_api_key: SecretStr | None = Field(default=None, alias="LLM_FALLBACK_API_KEY")
+    llm_fallback_model: str | None = Field(default=None, alias="LLM_FALLBACK_MODEL")
     deepseek_api_key: SecretStr | None = Field(default=None, alias="DEEPSEEK_API_KEY")
     deepseek_api_key_env: str = Field(default="LLM_API_KEY", alias="DEEPSEEK_API_KEY_ENV")
     deepseek_base_url: str = Field(default="https://api.deepseek.com", alias="DEEPSEEK_BASE_URL")
@@ -78,25 +86,73 @@ class PlatformSettings(BaseSettings):
     jwt_algorithm: str = Field(default="HS256", alias="JWT_ALGORITHM")
     jwt_expire_minutes: int = Field(default=480, alias="JWT_EXPIRE_MINUTES")
 
+    def is_gemini_provider(self) -> bool:
+        return self.llm_provider.strip().lower() in _GEMINI_PROVIDERS
+
     def get_llm_api_key(self) -> str | None:
-        """Return the configured LLM API key (`LLM_API_KEY` overrides `DEEPSEEK_API_KEY`)."""
-        secret = self.llm_api_key or self.deepseek_api_key
-        if secret is None:
-            return None
-        value = secret.get_secret_value().strip()
-        return value or None
+        """Return active API key (prefers `GEMINI_API_KEY` for Gemini, else `LLM_API_KEY` -> fallback)."""
+        ordered = (
+            (self.gemini_api_key, self.llm_api_key, self.deepseek_api_key)
+            if self.is_gemini_provider()
+            else (self.llm_api_key, self.gemini_api_key, self.deepseek_api_key)
+        )
+        for secret in ordered:
+            if secret is None:
+                continue
+            value = secret.get_secret_value().strip()
+            if value:
+                return value
+        return None
 
     def get_llm_base_url(self) -> str:
-        """Return the active LLM endpoint (`LLM_BASE_URL` overrides `DEEPSEEK_BASE_URL`)."""
+        """Return active OpenAI-compatible base URL (auto-selects Gemini endpoint when provider=gemini)."""
         if self.llm_base_url and self.llm_base_url.strip():
             return self.llm_base_url.strip()
+        if self.is_gemini_provider():
+            return GEMINI_OPENAI_BASE_URL
         return self.deepseek_base_url
 
     def get_llm_model(self) -> str:
-        """Return the active LLM model id (`LLM_MODEL` overrides `DEEPSEEK_MODEL`)."""
+        """Return active model id (defaults to `gemini-2.5-flash` when provider=gemini)."""
         if self.llm_model and self.llm_model.strip():
             return self.llm_model.strip()
+        if self.is_gemini_provider():
+            return GEMINI_DEFAULT_MODEL
         return self.deepseek_model
+
+    def build_runtime_endpoints(self) -> list[object]:
+        """Build ordered primary (+ optional fallback) `EndpointConfig` objects for `ModelRuntimeDriver`."""
+        from aidlc.adapters.runtime.canonical import EndpointConfig
+
+        primary_key = self.get_llm_api_key()
+        if not primary_key:
+            return []
+
+        endpoints: list[object] = [
+            EndpointConfig(
+                id=f"{self.llm_provider.strip().lower()}-primary",
+                provider=self.llm_provider.strip().lower(),
+                base_url=self.get_llm_base_url(),
+                api_key=primary_key,
+                model=self.get_llm_model(),
+            )
+        ]
+
+        if self.llm_fallback_base_url and self.llm_fallback_base_url.strip():
+            fb_key_secret = self.llm_fallback_api_key
+            fb_key = fb_key_secret.get_secret_value().strip() if fb_key_secret else primary_key
+            fb_provider = (self.llm_fallback_provider or self.llm_provider).strip().lower()
+            fb_model = (self.llm_fallback_model or self.get_llm_model()).strip()
+            endpoints.append(
+                EndpointConfig(
+                    id=f"{fb_provider}-fallback",
+                    provider=fb_provider,
+                    base_url=self.llm_fallback_base_url.strip(),
+                    api_key=fb_key,
+                    model=fb_model,
+                )
+            )
+        return endpoints
 
     def has_deepseek_api_key(self) -> bool:
         return self.get_llm_api_key() is not None

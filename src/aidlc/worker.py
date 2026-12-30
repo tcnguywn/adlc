@@ -8,10 +8,15 @@ import logging
 from temporalio.client import Client
 from temporalio.worker import Worker
 
+from aidlc.adapters import (
+    DeepSeekHarnessAdapter,
+    DirectLLMHarnessAdapter,
+    FixtureHarnessAdapter,
+    HarnessAdapter,
+)
 from aidlc.core.config import PlatformSettings
 from aidlc.core.logging import configure_logging
 from aidlc.definitions import DefinitionRegistry
-from aidlc.harness import DeepSeekHarnessAdapter, FixtureHarnessAdapter, HarnessAdapter
 from aidlc.workflows import AiDlcCycleWorkflow
 from aidlc.workflows.activities import AiDlcActivities
 
@@ -22,6 +27,8 @@ def build_harness_adapter(settings: PlatformSettings) -> HarnessAdapter:
     mode = settings.harness_mode.strip().lower()
     if mode == "fixture":
         return FixtureHarnessAdapter()
+    if mode == "direct":
+        return DirectLLMHarnessAdapter(settings)
     return DeepSeekHarnessAdapter(settings)
 
 

@@ -9,6 +9,14 @@ from pathlib import Path
 
 import typer
 
+from aidlc.adapters import (
+    DeepSeekHarnessAdapter,
+    DirectLLMHarnessAdapter,
+    FixtureHarnessAdapter,
+    HarnessAdapter,
+    HeartbeatProgress,
+    PromptAssembler,
+)
 from aidlc.contracts import (
     AgentExecutionRequest,
     AgentId,
@@ -20,13 +28,6 @@ from aidlc.contracts import (
 )
 from aidlc.core.config import PlatformSettings
 from aidlc.definitions import DefinitionRegistry
-from aidlc.harness import (
-    DeepSeekHarnessAdapter,
-    FixtureHarnessAdapter,
-    HarnessAdapter,
-    HeartbeatProgress,
-    PromptAssembler,
-)
 
 app = typer.Typer(help="AI-DLC Platform CLI — Harness PoC, Prompt Inspection & Workflow Tools")
 harness_app = typer.Typer(help="DeepSeek Harness adapter health & PoC commands")
@@ -74,9 +75,17 @@ def inspect_prompts() -> None:
 
 
 @harness_app.command("health")
-def harness_health() -> None:
-    """Verify local runtime prerequisites for DeepSeekHarnessAdapter."""
-    adapter = DeepSeekHarnessAdapter(PlatformSettings())
+def harness_health(
+    mode: str | None = typer.Option(None, help="Adapter mode: 'direct' (in-process LLM), 'live' (dsh), or 'fixture'."),
+) -> None:
+    """Verify local runtime prerequisites for the configured HarnessAdapter."""
+    settings = PlatformSettings()
+    active_mode = (mode or settings.harness_mode).strip().lower()
+    adapter: HarnessAdapter = (
+        DirectLLMHarnessAdapter(settings)
+        if active_mode == "direct"
+        else (FixtureHarnessAdapter() if active_mode == "fixture" else DeepSeekHarnessAdapter(settings))
+    )
     caps = asyncio.run(adapter.health_check())
     typer.echo(caps.model_dump_json(indent=2))
     if not caps.healthy:
@@ -85,7 +94,10 @@ def harness_health() -> None:
 
 @harness_app.command("poc")
 def harness_poc(
-    mode: str = typer.Option("fixture", help="Execution mode: 'fixture' (offline) or 'live' (dsh + DeepSeek API)."),
+    mode: str = typer.Option(
+        "fixture",
+        help="Execution mode: 'direct' (in-process Gemini/Qwen/OpenAI API), 'fixture' (offline), or 'live' (dsh CLI).",
+    ),
     idea: str = typer.Option(
         "Build a minimal Todo REST API with user login.",
         help="Sample MVP idea for Product Agent.",
@@ -127,8 +139,11 @@ def harness_poc(
             ],
         )
 
+        normalized_mode = mode.strip().lower()
         adapter: HarnessAdapter = (
-            DeepSeekHarnessAdapter(settings) if mode == "live" else FixtureHarnessAdapter()
+            DirectLLMHarnessAdapter(settings)
+            if normalized_mode == "direct"
+            else (DeepSeekHarnessAdapter(settings) if normalized_mode == "live" else FixtureHarnessAdapter())
         )
         heartbeats: list[dict[str, object]] = []
 

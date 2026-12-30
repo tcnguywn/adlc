@@ -8,6 +8,7 @@ import hashlib
 from collections.abc import Callable
 from pathlib import Path
 
+from aidlc.adapters.protocol import HarnessCapabilities, HeartbeatCallback, HeartbeatProgress
 from aidlc.contracts import (
     AgentExecutionRequest,
     AgentExecutionResult,
@@ -17,7 +18,6 @@ from aidlc.contracts import (
     ReasonCode,
     UsageMetrics,
 )
-from aidlc.harness.protocol import HarnessCapabilities, HeartbeatCallback, HeartbeatProgress
 
 FixtureHandler = Callable[[AgentExecutionRequest], AgentExecutionResult]
 

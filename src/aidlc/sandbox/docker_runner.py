@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
-from aidlc.harness.process_guard import (
+from aidlc.adapters.process_guard import (
     SENSITIVE_ENV_VARS,
     sanitize_text,
     spawn_kwargs_for_process_group,

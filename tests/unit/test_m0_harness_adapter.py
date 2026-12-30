@@ -11,6 +11,20 @@ import pytest
 import yaml
 from pydantic import SecretStr, ValidationError
 
+from aidlc.adapters import (
+    DeepSeekHarnessAdapter,
+    FixtureHarnessAdapter,
+    HarnessAdapter,
+    HeartbeatProgress,
+    ParsedHeadlessStream,
+    PromptAssembler,
+    build_cordis_patch_entries,
+    classify_error_reason,
+    extract_execution_summary,
+    is_supported_node_version,
+    parse_node_version,
+)
+from aidlc.adapters.process_guard import sanitize_text
 from aidlc.contracts import (
     AgentExecutionRequest,
     AgentExecutionResult,
@@ -29,20 +43,6 @@ from aidlc.contracts import (
     WorkspaceSpec,
 )
 from aidlc.core.config import PlatformSettings
-from aidlc.harness import (
-    DeepSeekHarnessAdapter,
-    FixtureHarnessAdapter,
-    HarnessAdapter,
-    HeartbeatProgress,
-    ParsedHeadlessStream,
-    PromptAssembler,
-    build_cordis_patch_entries,
-    classify_error_reason,
-    extract_execution_summary,
-    is_supported_node_version,
-    parse_node_version,
-)
-from aidlc.harness.process_guard import sanitize_text
 
 
 def _make_request(
@@ -396,7 +396,7 @@ for i in range(10):
 
 
 def test_centralized_settings_propagate_to_llm_profile_cordis_and_env(tmp_path: Path) -> None:
-    from aidlc.harness.process_guard import build_isolated_harness_env
+    from aidlc.adapters.process_guard import build_isolated_harness_env
 
     settings = PlatformSettings.model_validate(
         {

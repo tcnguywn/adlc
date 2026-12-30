@@ -13,6 +13,21 @@ import time
 from pathlib import Path, PurePosixPath
 from typing import Any
 
+from aidlc.adapters.cordis_patch import resolve_dsh_permission_mode, write_cordis_patch
+from aidlc.adapters.ndjson_parser import (
+    ParsedHeadlessStream,
+    classify_error_reason,
+    extract_execution_summary,
+    parse_summary_status,
+)
+from aidlc.adapters.process_guard import (
+    build_isolated_harness_env,
+    sanitize_text,
+    spawn_kwargs_for_process_group,
+    terminate_process_tree,
+)
+from aidlc.adapters.prompt_assembler import PromptAssembler
+from aidlc.adapters.protocol import HarnessCapabilities, HeartbeatCallback, HeartbeatProgress
 from aidlc.contracts import (
     AgentExecutionRequest,
     AgentExecutionResult,
@@ -26,21 +41,6 @@ from aidlc.contracts import (
     WorkspaceAccessMode,
 )
 from aidlc.core.config import PlatformSettings
-from aidlc.harness.cordis_patch import resolve_dsh_permission_mode, write_cordis_patch
-from aidlc.harness.ndjson_parser import (
-    ParsedHeadlessStream,
-    classify_error_reason,
-    extract_execution_summary,
-    parse_summary_status,
-)
-from aidlc.harness.process_guard import (
-    build_isolated_harness_env,
-    sanitize_text,
-    spawn_kwargs_for_process_group,
-    terminate_process_tree,
-)
-from aidlc.harness.prompt_assembler import PromptAssembler
-from aidlc.harness.protocol import HarnessCapabilities, HeartbeatCallback, HeartbeatProgress
 
 MIN_NODE_VERSION = (24, 22, 3)
 _NODE_VER_RE = re.compile(r"v?(\d+)\.(\d+)\.(\d+)")

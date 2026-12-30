@@ -10,11 +10,11 @@ import pytest
 from temporalio.testing import WorkflowEnvironment
 from temporalio.worker import Worker
 
+from aidlc.adapters import FixtureHarnessAdapter
 from aidlc.api.deps import TemporalWorkflowBridge
 from aidlc.api.main import create_app
 from aidlc.core.config import PlatformSettings
 from aidlc.db import init_db_schema
-from aidlc.harness import FixtureHarnessAdapter
 from aidlc.workflows import AiDlcCycleWorkflow
 from aidlc.workflows.activities import AiDlcActivities
 

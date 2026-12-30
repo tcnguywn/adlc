@@ -9,6 +9,7 @@ from pathlib import Path
 
 from temporalio import activity
 
+from aidlc.adapters import HarnessAdapter, HeartbeatProgress, PromptAssembler
 from aidlc.contracts import (
     AgentExecutionRequest,
     AgentId,
@@ -19,7 +20,6 @@ from aidlc.contracts import (
 )
 from aidlc.core.config import PlatformSettings
 from aidlc.definitions import DefinitionRegistry
-from aidlc.harness import HarnessAdapter, HeartbeatProgress, PromptAssembler
 from aidlc.workflows.models import (
     AgentPhaseActivityInput,
     AgentPhaseActivityResult,
