@@ -12,12 +12,12 @@ from temporalio import activity
 from aidlc.contracts import (
     AgentExecutionRequest,
     AgentId,
-    ExecutionBudget,
     ExpectedOutput,
     PhaseId,
     WorkspaceAccessMode,
     WorkspaceSpec,
 )
+from aidlc.core.config import PlatformSettings
 from aidlc.definitions import DefinitionRegistry
 from aidlc.harness import HarnessAdapter, HeartbeatProgress, PromptAssembler
 from aidlc.workflows.models import (
@@ -43,10 +43,12 @@ class AiDlcActivities:
         adapter: HarnessAdapter,
         registry: DefinitionRegistry | None = None,
         workspaces_root: Path | None = None,
+        settings: PlatformSettings | None = None,
     ) -> None:
         self._adapter = adapter
         self._registry = registry or DefinitionRegistry.load()
         self._assembler = PromptAssembler()
+        self._settings = settings or PlatformSettings()
         self._workspaces_root = workspaces_root or Path(tempfile.gettempdir()) / "aidlc-workspaces"
 
     @activity.defn(name="init_workspace")
@@ -101,7 +103,8 @@ class AiDlcActivities:
             definition_revision=self._registry.definition_revision,
             prompt_bundle_revision=prompt_rev,
             task_directive=" ".join(directive_parts),
-            budget=ExecutionBudget(),
+            llm_profile=self._settings.build_llm_profile(),
+            budget=self._settings.build_default_budget(),
             capabilities=list(agent_def.capabilities),
             workspace=WorkspaceSpec(
                 workspace_id=f"ws-{inp.workflow_id}",

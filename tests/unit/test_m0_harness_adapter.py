@@ -377,3 +377,59 @@ for i in range(10):
     assert res.status == ExecutionStatus.FAILED
     assert res.reason_code == ReasonCode.RETRY_BUDGET_EXHAUSTED
     assert "sk-test-secret-do-not-leak-99999" not in (res.harness_metadata.stderr_tail or "")
+
+
+def test_centralized_settings_propagate_to_llm_profile_cordis_and_env(tmp_path: Path) -> None:
+    from aidlc.harness.process_guard import build_isolated_harness_env
+
+    settings = PlatformSettings(
+        LLM_PROVIDER="custom-proxy",
+        LLM_API_KEY=SecretStr("sk-centralized-override-key"),
+        DEEPSEEK_API_KEY=SecretStr("sk-fallback-key"),
+        DEEPSEEK_API_KEY_ENV="CUSTOM_LLM_API_KEY",
+        DEEPSEEK_BASE_URL="https://proxy.example.internal/v1",
+        DEEPSEEK_MODEL="deepseek-custom-v4",
+        DEEPSEEK_CORDIS_PROVIDER="custom-cordis-provider",
+        DEEPSEEK_CORDIS_LLM_ROW_ID="llm-custom",
+        LLM_THINKING_TYPE=ThinkingType.DISABLED,
+        LLM_REASONING_EFFORT=ReasoningEffort.LOW,
+        LLM_MAX_OUTPUT_TOKENS=4096,
+        AIDLC_HARNESS_DEFAULT_TIMEOUT_SECONDS=120,
+    )
+
+    assert settings.get_llm_api_key() == "sk-centralized-override-key"
+    profile = settings.build_llm_profile()
+    assert profile.provider == "custom-proxy"
+    assert profile.base_url == "https://proxy.example.internal/v1"
+    assert profile.model == "deepseek-custom-v4"
+    assert profile.thinking.type == ThinkingType.DISABLED
+    assert profile.max_output_tokens == 4096
+
+    budget = settings.build_default_budget()
+    assert budget.timeout_seconds == 120
+    assert budget.max_output_tokens == 4096
+
+    assembler = PromptAssembler()
+    req = _make_request(tmp_path).model_copy(update={"llm_profile": profile})
+    entries = build_cordis_patch_entries(req, assembler.assemble(req), settings=settings)
+    by_id = {entry["id"]: entry for entry in entries}
+
+    assert by_id["agent-default-model"]["config"] == {
+        "provider": "custom-cordis-provider",
+        "model": "deepseek-custom-v4",
+        "reasoningEffort": "none",
+    }
+    assert by_id["llm-custom"]["config"] == {
+        "baseURL": "https://proxy.example.internal/v1",
+        "apiKeyEnv": "CUSTOM_LLM_API_KEY",
+    }
+
+    env = build_isolated_harness_env(
+        deepseek_api_key=settings.get_llm_api_key(),
+        dsh_home=str(tmp_path / "dsh-home"),
+        base_url=profile.base_url,
+        api_key_env=settings.deepseek_api_key_env,
+    )
+    assert env["CUSTOM_LLM_API_KEY"] == "sk-centralized-override-key"
+    assert env["DEEPSEEK_BASE_URL"] == "https://proxy.example.internal/v1"
+

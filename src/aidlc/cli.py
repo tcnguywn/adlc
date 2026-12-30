@@ -14,7 +14,6 @@ from aidlc.contracts import (
     AgentId,
     ExecutionBudget,
     ExpectedOutput,
-    LLMProfile,
     PhaseId,
     WorkspaceAccessMode,
     WorkspaceSpec,
@@ -94,6 +93,7 @@ def harness_poc(
     timeout: int = typer.Option(180, help="Execution timeout in seconds."),
 ) -> None:
     """Run the M0 single-task Product Agent PoC through HarnessAdapter."""
+    settings = PlatformSettings()
     assembler = PromptAssembler()
     _, prompt_rev = assembler.load_stable_prefix(AgentId.PRODUCT)
 
@@ -112,7 +112,7 @@ def harness_poc(
             prompt_bundle_revision=prompt_rev,
             project_language="vi",
             task_directive=f"Produce a concise MVP product-brief.md for this idea: {idea}",
-            llm_profile=LLMProfile(),
+            llm_profile=settings.build_llm_profile(),
             budget=ExecutionBudget(max_tool_calls=15, timeout_seconds=timeout),
             capabilities=["artifact.read", "artifact.write"],
             workspace=WorkspaceSpec(
@@ -128,7 +128,7 @@ def harness_poc(
         )
 
         adapter: HarnessAdapter = (
-            DeepSeekHarnessAdapter(PlatformSettings()) if mode == "live" else FixtureHarnessAdapter()
+            DeepSeekHarnessAdapter(settings) if mode == "live" else FixtureHarnessAdapter()
         )
         heartbeats: list[dict[str, object]] = []
 

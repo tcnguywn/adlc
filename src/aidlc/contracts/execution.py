@@ -30,9 +30,9 @@ class ThinkingConfig(StrictModel):
 
 
 class LLMProfile(StrictModel):
-    """Unified DeepSeek-V4.1-Flash (`deepseek-flash`) execution profile."""
+    """Configurable LLM execution profile (defaults to DeepSeek-V4.1-Flash)."""
 
-    provider: Literal["deepseek"] = "deepseek"
+    provider: str = "deepseek"
     base_url: str = "https://api.deepseek.com"
     model: str = "deepseek-flash"
     thinking: ThinkingConfig = Field(default_factory=ThinkingConfig)

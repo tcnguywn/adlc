@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import os
 
 from temporalio.client import Client
 from temporalio.worker import Worker
@@ -20,7 +19,7 @@ logger = logging.getLogger(__name__)
 
 
 def build_harness_adapter(settings: PlatformSettings) -> HarnessAdapter:
-    mode = os.environ.get("AIDLC_HARNESS_MODE", "live").strip().lower()
+    mode = settings.harness_mode.strip().lower()
     if mode == "fixture":
         return FixtureHarnessAdapter()
     return DeepSeekHarnessAdapter(settings)
@@ -35,6 +34,7 @@ async def run_worker(settings: PlatformSettings | None = None) -> None:
         adapter=adapter,
         registry=registry,
         workspaces_root=cfg.workspaces_root,
+        settings=cfg,
     )
 
     client = await Client.connect(cfg.temporal_address, namespace=cfg.temporal_namespace)

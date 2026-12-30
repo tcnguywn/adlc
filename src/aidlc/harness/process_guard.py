@@ -44,6 +44,7 @@ def build_isolated_harness_env(
     deepseek_api_key: str | None,
     dsh_home: str,
     base_url: str = "https://api.deepseek.com",
+    api_key_env: str = "DEEPSEEK_API_KEY",
     extra_env: dict[str, str] | None = None,
 ) -> dict[str, str]:
     """Build a minimal, deterministic env dict for spawning `dsh`."""
@@ -74,7 +75,7 @@ def build_isolated_harness_env(
     env["PYTHONUTF8"] = "1"
     env["PYTHONIOENCODING"] = "utf-8"
     if deepseek_api_key:
-        env["DEEPSEEK_API_KEY"] = deepseek_api_key
+        env[api_key_env] = deepseek_api_key
     if extra_env:
         env.update(extra_env)
     return env

@@ -282,6 +282,8 @@ class DeepSeekHarnessAdapter:
             "harness_built": str(bin_js_built),
             "harness_deps_installed": str(deps_installed),
             "deepseek_api_key_configured": str(has_key),
+            "api_key_env": self._settings.deepseek_api_key_env,
+            "cordis_provider": self._settings.deepseek_cordis_provider,
             "resolved_command": " ".join(base_cmd),
             "model": self._settings.deepseek_model,
             "base_url": self._settings.deepseek_base_url,
@@ -307,11 +309,7 @@ class DeepSeekHarnessAdapter:
     ) -> AgentExecutionResult:
         started = time.monotonic()
         commit = self._git_commit()
-        api_key = (
-            self._settings.deepseek_api_key.get_secret_value()
-            if self._settings.deepseek_api_key is not None
-            else None
-        )
+        api_key = self._settings.get_llm_api_key()
         secret_values = [api_key] if api_key else []
 
         # 1. Assemble 5-layer prompt and write per-execution Cordis overlay
@@ -325,7 +323,12 @@ class DeepSeekHarnessAdapter:
         runtime_dir.mkdir(parents=True, exist_ok=True)
         dsh_home = runtime_dir / "dsh-home"
         dsh_home.mkdir(parents=True, exist_ok=True)
-        patch_path = write_cordis_patch(runtime_dir / "cordis.aidlc.patch.yml", request, assembled)
+        patch_path = write_cordis_patch(
+            runtime_dir / "cordis.aidlc.patch.yml",
+            request,
+            assembled,
+            settings=self._settings,
+        )
 
         # 2. Build CLI invocation (`dsh --profile headless --json ... -`)
         permission_mode = resolve_dsh_permission_mode(request.workspace.access_mode)
@@ -359,6 +362,7 @@ class DeepSeekHarnessAdapter:
             deepseek_api_key=api_key,
             dsh_home=str(dsh_home),
             base_url=request.llm_profile.base_url,
+            api_key_env=self._settings.deepseek_api_key_env,
             extra_env=extra_env,
         )
 
