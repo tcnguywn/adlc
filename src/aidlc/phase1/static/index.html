@@ -1,0 +1,794 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI-DLC · Phase 1 BA</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-soft: #f1f5f9;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text: #0f172a;
+      --text-soft: #475569;
+      --muted: #64748b;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --accent-soft: #eff6ff;
+      --green: #059669;
+      --green-soft: #ecfdf5;
+      --amber: #d97706;
+      --amber-soft: #fffbeb;
+      --red: #dc2626;
+      --red-soft: #fef2f2;
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; height: 100%;
+      background: var(--bg); color: var(--text);
+      font-family: var(--font); font-size: 14px; line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .shell {
+      display: flex; flex-direction: column; height: 100vh; overflow: hidden;
+    }
+
+    /* Minimal Topbar */
+    .topbar {
+      height: 54px; padding: 0 18px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      flex-shrink: 0;
+    }
+    .topbar-left, .topbar-right {
+      display: flex; align-items: center; gap: 8px; min-width: 0;
+    }
+    .brand {
+      font-weight: 700; font-size: 14px; letter-spacing: -0.01em;
+      color: var(--text); white-space: nowrap; margin-right: 4px;
+    }
+    .divider { width: 1px; height: 18px; background: var(--border); margin: 0 2px; }
+
+    select, button, textarea { font-family: inherit; font-size: 13px; }
+    .select-clean {
+      background: var(--surface); color: var(--text);
+      border: 1px solid var(--border); border-radius: 7px;
+      padding: 5px 8px; outline: none; max-width: 240px;
+    }
+    .select-clean:focus { border-color: var(--accent); }
+
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--surface); color: var(--text);
+      border-radius: 7px; padding: 6px 11px;
+      cursor: pointer; font-weight: 500;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      transition: background 0.12s, border-color 0.12s, opacity 0.12s;
+      white-space: nowrap;
+    }
+    .btn:hover:not(:disabled) { background: var(--surface-soft); border-color: var(--border-strong); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+    .btn-success { background: var(--green); border-color: var(--green); color: #fff; }
+    .btn-success:hover:not(:disabled) { background: #047857; border-color: #047857; }
+    .btn-ghost { border-color: transparent; background: transparent; color: var(--muted); padding: 5px 8px; }
+    .btn-ghost:hover:not(:disabled) { background: var(--surface-soft); color: var(--text); border-color: transparent; }
+    .btn-sm { padding: 4px 9px; font-size: 12px; }
+
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 12px; color: var(--text-soft);
+      padding: 4px 10px; border-radius: 999px;
+      background: var(--surface-soft); border: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    .dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; background: #cbd5e1; }
+    .dot.ok { background: var(--green); }
+    .dot.warn { background: var(--amber); }
+    .dot.err { background: var(--red); }
+
+    /* Skills Popover */
+    .skills-wrap { position: relative; }
+    .popover {
+      position: absolute; top: calc(100% + 8px); right: 0; width: 320px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 10px; padding: 12px;
+      box-shadow: 0 12px 30px rgba(15, 23, 42, 0.12);
+      z-index: 50; display: none;
+    }
+    .popover.open { display: block; }
+    .popover-title { font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 8px; }
+    .skill-row {
+      padding: 7px 9px; border-radius: 7px; border: 1px solid var(--border);
+      margin-bottom: 6px; background: var(--bg); font-size: 12px;
+    }
+    .skill-row:last-child { margin-bottom: 0; }
+    .skill-row.used { background: var(--green-soft); border-color: #a7f3d0; }
+    .skill-row-head { display: flex; justify-content: space-between; align-items: center; font-weight: 600; }
+    .skill-row-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+    /* 2-Column Workspace */
+    .workspace {
+      flex: 1; display: grid; grid-template-columns: 1fr 1fr;
+      overflow: hidden;
+    }
+    @media (max-width: 960px) {
+      .workspace { grid-template-columns: 1fr; overflow-y: auto; }
+    }
+
+    /* Left Chat Pane */
+    .chat-pane {
+      display: flex; flex-direction: column;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      overflow: hidden;
+    }
+    .messages {
+      flex: 1; overflow-y: auto;
+      padding: 20px 22px;
+      display: flex; flex-direction: column; gap: 16px;
+    }
+    .empty {
+      margin: auto; max-width: 460px; text-align: center; padding: 16px;
+    }
+    .empty h2 { margin: 0 0 6px; font-size: 17px; font-weight: 600; color: var(--text); }
+    .empty p { margin: 0 0 18px; color: var(--muted); font-size: 13px; }
+    .samples { display: flex; flex-direction: column; gap: 8px; text-align: left; }
+    .sample-chip {
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 9px; padding: 10px 12px; cursor: pointer;
+      text-align: left; color: var(--text);
+      transition: border-color 0.12s, background 0.12s;
+    }
+    .sample-chip:hover { border-color: var(--accent); background: var(--accent-soft); }
+    .sample-chip strong { display: block; font-size: 13px; margin-bottom: 2px; }
+    .sample-chip span { font-size: 12px; color: var(--muted); }
+
+    .msg { max-width: 92%; word-wrap: break-word; }
+    .msg.user {
+      align-self: flex-end;
+      background: var(--accent-soft);
+      border: 1px solid #bfdbfe;
+      border-radius: 12px 12px 4px 12px;
+      padding: 10px 14px;
+    }
+    .msg.assistant {
+      align-self: flex-start;
+      width: 100%;
+      padding: 4px 2px;
+    }
+    .msg-meta {
+      display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+      font-size: 11.5px; color: var(--muted); margin-bottom: 5px;
+    }
+    .msg-meta strong { color: var(--text-soft); font-weight: 600; }
+    .tag {
+      display: inline-block; font-size: 11px; font-weight: 500;
+      padding: 1px 7px; border-radius: 999px;
+      background: var(--surface-soft); color: var(--text-soft);
+    }
+    .tag.green { background: var(--green-soft); color: #047857; }
+    .tag.blue { background: var(--accent-soft); color: var(--accent); }
+
+    .composer {
+      padding: 12px 18px 14px;
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+    }
+    .composer textarea {
+      width: 100%; min-height: 66px; max-height: 170px; resize: vertical;
+      background: var(--bg); color: var(--text);
+      border: 1px solid var(--border); border-radius: 9px;
+      padding: 10px 12px; outline: none;
+    }
+    .composer textarea:focus { border-color: var(--accent); background: var(--surface); }
+    .composer-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 8px; margin-top: 8px; flex-wrap: wrap;
+    }
+    .hint { font-size: 12px; color: var(--muted); }
+    .btn-row { display: flex; gap: 8px; align-items: center; }
+
+    /* Right Docs Pane */
+    .docs-pane {
+      display: flex; flex-direction: column;
+      background: var(--bg); overflow: hidden;
+    }
+    .docs-header {
+      padding: 8px 16px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      flex-wrap: wrap;
+    }
+    .tabs { display: flex; gap: 4px; overflow-x: auto; }
+    .tab {
+      border: 1px solid transparent; background: transparent;
+      color: var(--muted); padding: 5px 10px; border-radius: 7px;
+      cursor: pointer; font-size: 12.5px; font-weight: 500;
+      display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+    }
+    .tab:hover { background: var(--surface-soft); color: var(--text); }
+    .tab.active {
+      background: var(--surface-soft); color: var(--text);
+      border-color: var(--border); font-weight: 600;
+    }
+
+    .val-bar {
+      margin: 10px 18px 0;
+      padding: 8px 12px; border-radius: 8px; font-size: 12px;
+      border: 1px solid #fde68a; background: var(--amber-soft); color: #92400e;
+    }
+    .val-bar.ok { border-color: #a7f3d0; background: var(--green-soft); color: #065f46; }
+    .val-bar ul { margin: 4px 0 0 18px; padding: 0; }
+
+    .doc-body {
+      flex: 1; overflow-y: auto; padding: 18px 22px;
+    }
+    .doc-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 10px; padding: 20px 24px; min-height: 100%;
+    }
+    .raw-pre {
+      margin: 0; white-space: pre-wrap; word-break: break-word;
+      font-family: var(--mono); font-size: 12.5px; line-height: 1.6;
+      color: #334155;
+    }
+
+    /* Clean Light Markdown */
+    .md h1, .md h2, .md h3, .md h4 { margin: 14px 0 6px; color: var(--text); line-height: 1.35; }
+    .md h1:first-child, .md h2:first-child, .md p:first-child { margin-top: 0; }
+    .md h1 { font-size: 18px; border-bottom: 1px solid var(--border); padding-bottom: 6px; }
+    .md h2 { font-size: 15px; border-bottom: 1px solid var(--surface-soft); padding-bottom: 4px; }
+    .md h3 { font-size: 13.5px; }
+    .md p { margin: 6px 0; }
+    .md ul, .md ol { margin: 6px 0 8px 20px; padding: 0; }
+    .md li { margin: 3px 0; }
+    .md code {
+      font-family: var(--mono); font-size: 12px;
+      background: var(--surface-soft); padding: 1px 5px; border-radius: 4px;
+      color: #0f172a;
+    }
+    .md pre {
+      background: #f8fafc; border: 1px solid var(--border);
+      padding: 10px 12px; border-radius: 8px; overflow-x: auto;
+    }
+    .md pre code { background: transparent; padding: 0; }
+    .md blockquote {
+      margin: 8px 0; padding: 6px 12px;
+      border-left: 3px solid var(--accent);
+      background: var(--accent-soft); color: var(--text-soft);
+    }
+    .md table { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 12.5px; }
+    .md th, .md td { border: 1px solid var(--border); padding: 6px 9px; text-align: left; }
+    .md th { background: var(--bg); font-weight: 600; }
+
+    .loading {
+      display: flex; align-items: center; gap: 9px;
+      color: var(--muted); font-size: 13px; padding: 8px 12px;
+      background: var(--bg); border: 1px dashed var(--border-strong); border-radius: 8px;
+    }
+    .spinner {
+      width: 14px; height: 14px; border: 2px solid var(--border-strong);
+      border-top-color: var(--accent); border-radius: 50%;
+      animation: spin 0.75s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .toast {
+      position: fixed; bottom: 18px; right: 18px; z-index: 60;
+      background: var(--text); color: #fff;
+      padding: 10px 14px; border-radius: 8px; font-size: 13px; max-width: 460px;
+      box-shadow: 0 10px 25px rgba(15,23,42,0.18); display: none;
+    }
+    .toast.error { background: var(--red); }
+    .toast.show { display: block; }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <!-- Minimalist Topbar -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <span class="brand">AI-DLC · Phase 1 BA</span>
+        <span class="divider"></span>
+        <select id="sessionSelect" class="select-clean" title="Chọn phiên làm việc"></select>
+        <select id="langSelect" class="select-clean" title="Ngôn ngữ">
+          <option value="vi">VI</option>
+          <option value="en">EN</option>
+        </select>
+        <button id="btnNewSession" class="btn btn-sm">+ Mới</button>
+        <button id="btnDelSession" class="btn btn-ghost btn-sm" title="Xóa phiên hiện tại">Xóa</button>
+      </div>
+
+      <div class="topbar-right">
+        <div id="llmStatus" class="pill">
+          <span class="dot warn"></span>
+          <span>Đang kết nối...</span>
+        </div>
+        <div class="skills-wrap">
+          <button id="btnSkills" class="btn btn-sm">BA Skills</button>
+          <div id="skillsPopover" class="popover">
+            <div class="popover-title">BA Skills khả dụng (Product Agent tự gọi khi cần)</div>
+            <div id="skillsList"></div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- 2-Column Main Workspace -->
+    <div class="workspace">
+      <!-- Left: HITL Conversation -->
+      <main class="chat-pane">
+        <section id="messages" class="messages"></section>
+        <footer class="composer">
+          <textarea id="msgInput" placeholder="Nhập yêu cầu hoặc trả lời câu hỏi làm rõ của Product Agent... (Enter gửi, Shift+Enter xuống dòng)"></textarea>
+          <div class="composer-bar">
+            <span class="hint" id="composerHint">Hỏi đáp liên tục → bấm Chốt để sinh 5 tài liệu BA.</span>
+            <div class="btn-row">
+              <button id="btnGenerate" class="btn btn-success" disabled>Chốt &amp; Sinh tài liệu BA</button>
+              <button id="btnSend" class="btn btn-primary">Gửi</button>
+            </div>
+          </div>
+        </footer>
+      </main>
+
+      <!-- Right: 5 BA Artifacts -->
+      <section class="docs-pane">
+        <div class="docs-header">
+          <div id="artifactTabs" class="tabs"></div>
+          <div class="btn-row">
+            <button id="btnToggleRaw" class="btn btn-sm" disabled>Raw</button>
+            <button id="btnCopyArt" class="btn btn-sm" disabled>Copy</button>
+            <button id="btnDownloadOne" class="btn btn-sm" disabled>.md</button>
+            <button id="btnDownloadZip" class="btn btn-sm btn-primary" disabled>Tải .zip</button>
+          </div>
+        </div>
+        <div id="validationBox"></div>
+        <div id="artifactBody" class="doc-body"></div>
+      </section>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const ARTIFACTS = [
+      { key: "product-brief.md", label: "Brief" },
+      { key: "requirements.md", label: "Requirements" },
+      { key: "user-stories.md", label: "Stories" },
+      { key: "acceptance-criteria.md", label: "Acceptance" },
+      { key: "business-rules.md", label: "Rules" }
+    ];
+
+    const SAMPLES = [
+      {
+        title: "SaaS Quản lý công việc nhóm",
+        desc: "Phân quyền Admin/Member, Kanban board, deadline & báo cáo tuần.",
+        prompt: "Tôi muốn xây dựng ứng dụng SaaS quản lý dự án cho nhóm nhỏ (5-30 người) có phân quyền Admin/Member, bảng Kanban kéo thả, gán task, nhắc deadline và báo cáo tiến độ tuần."
+      },
+      {
+        title: "E-commerce Đơn hàng & Tồn kho",
+        desc: "Đồng bộ tồn kho đa kênh, xác nhận đơn, đổi trả và mã giảm giá.",
+        prompt: "Xây dựng hệ thống quản lý đơn hàng và tồn kho cho cửa hàng bán lẻ online. Cần quản lý SKU, tự động trừ tồn khi xác nhận đơn, xử lý đổi trả và mã giảm giá."
+      },
+      {
+        title: "Fintech Phê duyệt chi phí nội bộ",
+        desc: "Gửi hóa đơn hoàn ứng, duyệt nhiều cấp theo hạn mức, xuất kế toán.",
+        prompt: "Xây dựng hệ thống phê duyệt chi phí nội bộ cho công ty 200 nhân sự: nhân viên gửi hóa đơn hoàn ứng, duyệt theo hạn mức (Manager -> Finance -> CFO), chống trùng hóa đơn và xuất dữ liệu kế toán."
+      }
+    ];
+
+    const state = {
+      status: null,
+      sessions: [],
+      current: null,
+      activeTab: ARTIFACTS[0].key,
+      rawMode: false,
+      busy: false,
+      busyLabel: ""
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function showToast(msg, isError = false) {
+      const el = $("toast");
+      el.textContent = msg;
+      el.className = "toast show" + (isError ? " error" : "");
+      clearTimeout(el._t);
+      el._t = setTimeout(() => { el.className = "toast"; }, 5500);
+    }
+
+    function escapeHtml(s) {
+      return String(s)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function renderMarkdown(md) {
+      if (!md) return "";
+      let src = md.replace(/\r\n/g, "\n");
+      const codeBlocks = [];
+      src = src.replace(/```(\w*)\n([\s\S]*?)```/g, (_, _lang, code) => {
+        const idx = codeBlocks.length;
+        codeBlocks.push(`<pre><code>${escapeHtml(code)}</code></pre>`);
+        return `@@CODEBLOCK_${idx}@@`;
+      });
+
+      const lines = src.split("\n");
+      const out = [];
+      let inUl = false, inOl = false, inTable = false;
+
+      const closeLists = () => {
+        if (inUl) { out.push("</ul>"); inUl = false; }
+        if (inOl) { out.push("</ol>"); inOl = false; }
+      };
+      const closeTable = () => {
+        if (inTable) { out.push("</tbody></table>"); inTable = false; }
+      };
+      const inlineFmt = (line) => {
+        let t = escapeHtml(line);
+        t = t.replace(/`([^`]+)`/g, "<code>$1</code>");
+        t = t.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+        t = t.replace(/\*([^*]+)\*/g, "<em>$1</em>");
+        return t;
+      };
+
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        if (/^@@CODEBLOCK_(\d+)@@$/.test(line.trim())) {
+          closeLists(); closeTable(); out.push(line.trim()); continue;
+        }
+        if (line.trim().startsWith("|") && line.trim().endsWith("|")) {
+          closeLists();
+          const cells = line.trim().slice(1, -1).split("|").map(c => c.trim());
+          if (!inTable) {
+            const next = (lines[i + 1] || "").trim();
+            if (/^\|[\s:-]+\|/.test(next)) {
+              out.push("<table><thead><tr>" + cells.map(c => `<th>${inlineFmt(c)}</th>`).join("") + "</tr></thead><tbody>");
+              inTable = true; i++; continue;
+            }
+          } else {
+            out.push("<tr>" + cells.map(c => `<td>${inlineFmt(c)}</td>`).join("") + "</tr>");
+            continue;
+          }
+        } else {
+          closeTable();
+        }
+        if (/^---+$/.test(line.trim())) {
+          closeLists(); out.push("<hr style='border:0;border-top:1px solid var(--border);margin:10px 0;'>"); continue;
+        }
+        const hMatch = line.match(/^(#{1,4})\s+(.*)$/);
+        if (hMatch) {
+          closeLists(); out.push(`<h${hMatch[1].length}>${inlineFmt(hMatch[2])}</h${hMatch[1].length}>`); continue;
+        }
+        const bqMatch = line.match(/^>\s?(.*)$/);
+        if (bqMatch) {
+          closeLists(); out.push(`<blockquote>${inlineFmt(bqMatch[1])}</blockquote>`); continue;
+        }
+        const ulMatch = line.match(/^\s*[-*]\s+(.*)$/);
+        if (ulMatch) {
+          if (inOl) { out.push("</ol>"); inOl = false; }
+          if (!inUl) { out.push("<ul>"); inUl = true; }
+          out.push(`<li>${inlineFmt(ulMatch[1])}</li>`); continue;
+        }
+        const olMatch = line.match(/^\s*\d+\.\s+(.*)$/);
+        if (olMatch) {
+          if (inUl) { out.push("</ul>"); inUl = false; }
+          if (!inOl) { out.push("<ol>"); inOl = true; }
+          out.push(`<li>${inlineFmt(olMatch[1])}</li>`); continue;
+        }
+        if (line.trim() === "") { closeLists(); continue; }
+        closeLists();
+        out.push(`<p>${inlineFmt(line)}</p>`);
+      }
+      closeLists(); closeTable();
+      return out.join("\n").replace(/@@CODEBLOCK_(\d+)@@/g, (_, idx) => codeBlocks[Number(idx)] || "");
+    }
+
+    async function api(url, opts = {}) {
+      const res = await fetch(url, { headers: { "Content-Type": "application/json" }, ...opts });
+      if (!res.ok) {
+        let detail = `HTTP ${res.status}`;
+        try {
+          const j = await res.json();
+          detail = j.detail || j.error?.message || detail;
+        } catch {}
+        throw new Error(detail);
+      }
+      return res.json();
+    }
+
+    async function loadStatus() {
+      state.status = await api("/api/phase1/status");
+      renderStatus();
+    }
+
+    async function loadSessions(selectId = null) {
+      const data = await api("/api/phase1/sessions");
+      state.sessions = data.sessions || [];
+      if (selectId) {
+        await openSession(selectId);
+      } else if (!state.current && state.sessions.length > 0) {
+        await openSession(state.sessions[0].session_id);
+      } else if (!state.current) {
+        await createSession();
+      } else {
+        renderSessionSelect();
+      }
+    }
+
+    async function createSession() {
+      const lang = $("langSelect").value || "vi";
+      const sess = await api("/api/phase1/sessions", {
+        method: "POST",
+        body: JSON.stringify({ language: lang })
+      });
+      state.current = sess;
+      await loadSessions(sess.session_id);
+    }
+
+    async function openSession(sessionId) {
+      state.current = await api(`/api/phase1/sessions/${sessionId}`);
+      $("langSelect").value = state.current.language || "vi";
+      renderAll();
+    }
+
+    async function deleteCurrentSession() {
+      if (!state.current) return;
+      await api(`/api/phase1/sessions/${state.current.session_id}`, { method: "DELETE" });
+      state.current = null;
+      await loadSessions();
+    }
+
+    function setBusy(busy, label = "") {
+      state.busy = busy; state.busyLabel = label; renderAll();
+    }
+
+    async function sendChat() {
+      if (state.busy || !state.current) return;
+      const input = $("msgInput");
+      const text = input.value.trim();
+      if (!text) return;
+      input.value = "";
+      setBusy(true, "Product Agent đang đọc BA Skills và phân tích...");
+      try {
+        state.current = await api(`/api/phase1/sessions/${state.current.session_id}/chat`, {
+          method: "POST",
+          body: JSON.stringify({ message: text })
+        });
+        const data = await api("/api/phase1/sessions");
+        state.sessions = data.sessions || [];
+      } catch (err) {
+        showToast(err.message, true);
+        input.value = text;
+      } finally {
+        setBusy(false);
+      }
+    }
+
+    async function generateDocs() {
+      if (state.busy || !state.current) return;
+      const extra = $("msgInput").value.trim();
+      if (extra) $("msgInput").value = "";
+      setBusy(true, "Đang sinh 5 tài liệu chuẩn BA và kiểm tra traceability...");
+      try {
+        state.current = await api(`/api/phase1/sessions/${state.current.session_id}/generate`, {
+          method: "POST",
+          body: JSON.stringify({ extra_instructions: extra })
+        });
+        const data = await api("/api/phase1/sessions");
+        state.sessions = data.sessions || [];
+        showToast(`Đã sinh 5 tài liệu BA (v${state.current.artifact_version})`);
+      } catch (err) {
+        showToast(err.message, true);
+      } finally {
+        setBusy(false);
+      }
+    }
+
+    function renderStatus() {
+      const st = state.status;
+      if (!st) return;
+      $("llmStatus").innerHTML = st.api_key_configured
+        ? `<span class="dot ok"></span><span>${escapeHtml(st.provider)} · <strong>${escapeHtml(st.model)}</strong></span>`
+        : `<span class="dot err"></span><span>Chưa có API Key (.env)</span>`;
+
+      const used = new Set(state.current?.skills_used || []);
+      const skills = st.skills || [];
+      $("btnSkills").textContent = used.size
+        ? `BA Skills (${used.size} đã dùng)`
+        : `BA Skills (${skills.length})`;
+
+      $("skillsList").innerHTML = skills.map(sk => {
+        const usedAny = Array.from(used).some(u => u === sk.name || u.startsWith(sk.name + "/"));
+        const usedRefs = Array.from(used).filter(u => u.startsWith(sk.name + "/")).map(u => u.slice(sk.name.length + 1));
+        return `
+          <div class="skill-row ${usedAny ? "used" : ""}">
+            <div class="skill-row-head">
+              <span>${escapeHtml(sk.name)}</span>
+              ${usedAny ? '<span class="tag green">Đã dùng</span>' : `<span class="tag">${(sk.references || []).length} refs</span>`}
+            </div>
+            <div class="skill-row-sub">
+              ${usedRefs.length ? "Refs: " + usedRefs.map(escapeHtml).join(", ") : escapeHtml((sk.description || "").slice(0, 95)) + "..."}
+            </div>
+          </div>
+        `;
+      }).join("") || '<div class="hint">Không có skill.</div>';
+    }
+
+    function renderSessionSelect() {
+      const activeId = state.current?.session_id;
+      $("sessionSelect").innerHTML = state.sessions.map(s =>
+        `<option value="${s.session_id}" ${s.session_id === activeId ? "selected" : ""}>${escapeHtml(s.title)} (${s.artifact_count}/5)</option>`
+      ).join("");
+    }
+
+    function renderChat() {
+      const sess = state.current;
+      if (!sess) return;
+      const box = $("messages");
+      if (!sess.messages.length && !state.busy) {
+        box.innerHTML = `
+          <div class="empty">
+            <h2>Phân tích yêu cầu cùng Product Agent</h2>
+            <p>Nhập yêu cầu bên dưới. Agent sẽ tự tra cứu BA Skills, hỏi lại chỗ chưa rõ và cùng bạn chốt trước khi xuất 5 tài liệu chuẩn BA.</p>
+            <div class="samples">
+              ${SAMPLES.map((sp, i) => `
+                <button class="sample-chip" onclick="useSample(${i})">
+                  <strong>${escapeHtml(sp.title)}</strong>
+                  <span>${escapeHtml(sp.desc)}</span>
+                </button>
+              `).join("")}
+            </div>
+          </div>
+        `;
+      } else {
+        let html = sess.messages.map(m => {
+          const isUser = m.role === "user";
+          const badges = (m.skills_used || []).map(sk => `<span class="tag green">${escapeHtml(sk)}</span>`).join("");
+          return `
+            <div class="msg ${isUser ? "user" : "assistant"}">
+              <div class="msg-meta">
+                <strong>${isUser ? "Bạn" : "Product Agent"}</strong>
+                ${m.mode === "generation" ? '<span class="tag blue">Sinh tài liệu</span>' : ""}
+                ${badges}
+              </div>
+              <div class="md">${renderMarkdown(m.content)}</div>
+            </div>
+          `;
+        }).join("");
+        if (state.busy) {
+          html += `<div class="loading"><div class="spinner"></div><span>${escapeHtml(state.busyLabel)}</span></div>`;
+        }
+        box.innerHTML = html;
+        box.scrollTop = box.scrollHeight;
+      }
+
+      const hasMsgs = sess.messages.length > 0;
+      $("btnSend").disabled = state.busy;
+      $("btnGenerate").disabled = state.busy || !hasMsgs;
+      $("btnGenerate").textContent = sess.artifact_version > 0
+        ? `Cập nhật tài liệu (v${sess.artifact_version + 1})`
+        : "Chốt & Sinh tài liệu BA";
+    }
+
+    function renderDocs() {
+      const sess = state.current;
+      const arts = sess?.artifacts || {};
+      const artCount = Object.keys(arts).length;
+
+      $("artifactTabs").innerHTML = ARTIFACTS.map(a => {
+        const art = arts[a.key];
+        const cls = art ? (art.valid ? "ok" : "warn") : "";
+        return `<button class="tab ${state.activeTab === a.key ? "active" : ""}" onclick="selectTab('${a.key}')" title="${a.key}"><span class="dot ${cls}"></span>${a.label}</button>`;
+      }).join("");
+
+      const activeArt = arts[state.activeTab];
+      $("btnToggleRaw").disabled = !activeArt;
+      $("btnToggleRaw").textContent = state.rawMode ? "Preview" : "Raw";
+      $("btnCopyArt").disabled = !activeArt;
+      $("btnDownloadOne").disabled = !activeArt;
+      $("btnDownloadZip").disabled = artCount === 0;
+
+      const val = sess?.validation;
+      if (artCount > 0 && val) {
+        const errs = [
+          ...(val.missing_artifacts || []).map(k => `Thiếu: ${k}`),
+          ...(val.artifact_errors?.[state.activeTab] || []),
+          ...(val.cross_ref_errors || [])
+        ];
+        if (val.all_valid) {
+          $("validationBox").innerHTML = `<div class="val-bar ok"><strong>✓ Hợp lệ AI-DLC (v${sess.artifact_version})</strong> · Đủ 5 tài liệu &amp; 100% traceability.</div>`;
+        } else {
+          $("validationBox").innerHTML = `
+            <div class="val-bar">
+              <strong>Lưu ý kiểm tra (${errs.length}):</strong>
+              ${errs.length ? `<ul>${errs.slice(0, 5).map(e => `<li>${escapeHtml(e)}</li>`).join("")}</ul>` : "Một số tài liệu khác có cảnh báo."}
+            </div>
+          `;
+        }
+      } else {
+        $("validationBox").innerHTML = "";
+      }
+
+      if (!activeArt) {
+        $("artifactBody").innerHTML = `
+          <div class="doc-card" style="display:flex;align-items:center;justify-content:center;">
+            <div class="empty">
+              <h2>${escapeHtml(state.activeTab)}</h2>
+              <p>Trao đổi với Product Agent ở cột trái, sau đó bấm <strong>Chốt &amp; Sinh tài liệu BA</strong> để xem và tải về.</p>
+            </div>
+          </div>
+        `;
+      } else if (state.rawMode) {
+        $("artifactBody").innerHTML = `<div class="doc-card"><pre class="raw-pre">${escapeHtml(activeArt.content)}</pre></div>`;
+      } else {
+        $("artifactBody").innerHTML = `<div class="doc-card"><div class="md">${renderMarkdown(activeArt.content)}</div></div>`;
+      }
+    }
+
+    function renderAll() {
+      renderStatus();
+      renderSessionSelect();
+      renderChat();
+      renderDocs();
+    }
+
+    window.useSample = (idx) => {
+      const sp = SAMPLES[idx];
+      if (!sp) return;
+      $("msgInput").value = sp.prompt;
+      $("msgInput").focus();
+    };
+    window.selectTab = (key) => { state.activeTab = key; renderDocs(); };
+
+    $("sessionSelect").addEventListener("change", (e) => openSession(e.target.value));
+    $("btnNewSession").addEventListener("click", createSession);
+    $("btnDelSession").addEventListener("click", deleteCurrentSession);
+    $("btnSend").addEventListener("click", sendChat);
+    $("btnGenerate").addEventListener("click", generateDocs);
+    $("msgInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendChat(); }
+    });
+    $("btnToggleRaw").addEventListener("click", () => { state.rawMode = !state.rawMode; renderDocs(); });
+    $("btnCopyArt").addEventListener("click", async () => {
+      const art = state.current?.artifacts?.[state.activeTab];
+      if (!art) return;
+      await navigator.clipboard.writeText(art.content);
+      showToast(`Đã copy ${state.activeTab}`);
+    });
+    $("btnDownloadOne").addEventListener("click", () => {
+      if (!state.current) return;
+      window.location.href = `/api/phase1/sessions/${state.current.session_id}/artifacts/${encodeURIComponent(state.activeTab)}`;
+    });
+    $("btnDownloadZip").addEventListener("click", () => {
+      if (!state.current) return;
+      window.location.href = `/api/phase1/sessions/${state.current.session_id}/download.zip`;
+    });
+    $("btnSkills").addEventListener("click", (e) => {
+      e.stopPropagation();
+      $("skillsPopover").classList.toggle("open");
+    });
+    document.addEventListener("click", () => $("skillsPopover").classList.remove("open"));
+
+    (async () => {
+      try {
+        await loadStatus();
+        await loadSessions();
+      } catch (err) {
+        showToast("Lỗi khởi tạo: " + err.message, true);
+      }
+    })();
+  </script>
+</body>
+</html>

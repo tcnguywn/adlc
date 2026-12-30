@@ -646,6 +646,7 @@ def repair_and_validate_tool_call(
     raw_arguments: str,
     tool_definitions: tuple[CanonicalToolDefinition, ...] | list[CanonicalToolDefinition],
     initial_repair_steps: tuple[str, ...] = (),
+    extra_content: dict[str, Any] | None = None,
 ) -> ToolValidationOutcome:
     tool_def = next((t for t in tool_definitions if t.name == name), None)
     steps = list(initial_repair_steps)
@@ -711,6 +712,7 @@ def repair_and_validate_tool_call(
             raw_arguments=raw_arguments,
             repaired=bool(steps),
             repair_steps=tuple(steps),
+            extra_content=extra_content,
         ),
     )
 

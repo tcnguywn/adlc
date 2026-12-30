@@ -8,6 +8,7 @@ from aidlc.adapters.ndjson_parser import ParsedHeadlessStream, classify_error_re
 from aidlc.adapters.prompt_assembler import AssembledPrompt, PromptAssembler
 from aidlc.adapters.protocol import HarnessAdapter, HarnessCapabilities, HeartbeatCallback, HeartbeatProgress
 from aidlc.adapters.runtime import EndpointConfig, ModelRuntimeDriver
+from aidlc.adapters.skill_loader import SkillCatalog, SkillMetadata
 
 __all__ = [
     "AssembledPrompt",
@@ -22,6 +23,8 @@ __all__ = [
     "ModelRuntimeDriver",
     "ParsedHeadlessStream",
     "PromptAssembler",
+    "SkillCatalog",
+    "SkillMetadata",
     "build_cordis_patch_entries",
     "classify_error_reason",
     "extract_execution_summary",

@@ -163,3 +163,21 @@ def harness_poc(
         )
         if result.status.value != "SUCCEEDED":
             raise typer.Exit(code=1)
+
+
+@app.command("phase1-ui")
+def phase1_ui(
+    host: str = typer.Option("127.0.0.1", help="Bind host for the Phase 1 BA Workbench web UI."),
+    port: int = typer.Option(8765, help="Bind port for the Phase 1 BA Workbench web UI."),
+) -> None:
+    """Launch the lightweight interactive Phase 1 Product Agent (BA + HITL) Web UI."""
+    import uvicorn
+
+    from aidlc.phase1.app import create_phase1_app
+
+    typer.echo(f"Starting AI-DLC Phase 1 BA Workbench at http://{host}:{port}")
+    uvicorn.run(create_phase1_app(), host=host, port=port, log_level="info")
+
+
+if __name__ == "__main__":
+    app()

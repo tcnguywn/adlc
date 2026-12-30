@@ -62,6 +62,7 @@ class CanonicalToolCall(CanonicalModel):
     raw_arguments: str = ""
     repaired: bool = False
     repair_steps: tuple[str, ...] = ()
+    extra_content: dict[str, Any] | None = None
 
 
 class SchemaValidationIssue(CanonicalModel):

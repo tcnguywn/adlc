@@ -207,14 +207,16 @@ def translate_to_openai_request(
         elif msg.role == CanonicalRole.USER:
             openai_messages.append({"role": "user", "content": msg.content})
         elif msg.role == CanonicalRole.ASSISTANT:
-            serialized_calls = [
-                {
+            serialized_calls: list[dict[str, Any]] = []
+            for tc in msg.tool_calls:
+                call_obj: dict[str, Any] = {
                     "id": tc.id,
                     "type": "function",
                     "function": {"name": tc.name, "arguments": canonical_dumps(tc.arguments)},
                 }
-                for tc in msg.tool_calls
-            ]
+                if tc.extra_content is not None:
+                    call_obj["extra_content"] = tc.extra_content
+                serialized_calls.append(call_obj)
             entry: dict[str, Any] = {
                 "role": "assistant",
                 "content": None if (msg.content == "" and serialized_calls) else msg.content,
@@ -413,6 +415,7 @@ class _PendingToolCall:
     id: str
     name: str
     arguments_chunks: list[str] = field(default_factory=list)
+    extra_content: dict[str, Any] | None = None
 
 
 @dataclass(frozen=True)
@@ -447,6 +450,7 @@ class StreamMultiplexer:
         self._tool_defs = tool_definitions
         self._splitter = _StreamingTagSplitter()
         self._pending_calls: dict[int, _PendingToolCall] = {}
+        self._id_to_slot: dict[str, int] = {}
         self._xml_tool_bodies: list[str] = []
         self._reasoning_parts: list[str] = []
         self._text_parts: list[str] = []
@@ -523,36 +527,75 @@ class StreamMultiplexer:
             for tc in tool_calls_delta:
                 if not isinstance(tc, dict):
                     continue
-                idx = int(tc.get("index") or 0)
+                raw_index = tc.get("index")
+                explicit_idx = int(raw_index) if raw_index is not None else None
                 raw_fn = tc.get("function")
                 fn: dict[str, Any] = raw_fn if isinstance(raw_fn, dict) else {}
-                tc_id = tc.get("id") if isinstance(tc.get("id"), str) else None
+                tc_id = tc.get("id") if isinstance(tc.get("id"), str) and tc.get("id") else None
                 raw_name = fn.get("name")
                 tc_name = raw_name if isinstance(raw_name, str) else None
                 raw_arg_delta = fn.get("arguments")
                 arg_delta = raw_arg_delta if isinstance(raw_arg_delta, str) else ""
+                raw_extra = tc.get("extra_content")
+                extra_content = raw_extra if isinstance(raw_extra, dict) else None
 
-                acc = self._pending_calls.get(idx)
-                if acc is None:
-                    self._synthetic_counter += 1
-                    acc = _PendingToolCall(
-                        index=idx,
-                        id=tc_id or f"call_{idx}_{self._synthetic_counter}",
-                        name=tc_name or "",
-                    )
-                    self._pending_calls[idx] = acc
+                # Resolve target slot safely: Gemini's OpenAI-compatible SSE often omits `index`
+                # or reuses `index: 0` across parallel tool calls while assigning distinct `id`s.
+                acc: _PendingToolCall | None = None
+                slot_idx: int
+                if tc_id is not None and tc_id in self._id_to_slot:
+                    slot_idx = self._id_to_slot[tc_id]
+                    acc = self._pending_calls[slot_idx]
+                elif (
+                    explicit_idx is not None
+                    and explicit_idx in self._pending_calls
+                    and (tc_id is None or tc_id == self._pending_calls[explicit_idx].id)
+                ):
+                    slot_idx = explicit_idx
+                    acc = self._pending_calls[slot_idx]
+                elif explicit_idx is None and tc_id is None and self._pending_calls:
+                    slot_idx = max(self._pending_calls)
+                    acc = self._pending_calls[slot_idx]
                 else:
-                    if tc_id:
-                        acc.id = tc_id
-                    if tc_name:
-                        acc.name += tc_name
+                    if explicit_idx is not None and explicit_idx not in self._pending_calls:
+                        slot_idx = explicit_idx
+                    else:
+                        slot_idx = (max(self._pending_calls) + 1) if self._pending_calls else 0
+                    self._synthetic_counter += 1
+                    resolved_id = tc_id or f"call_{slot_idx}_{self._synthetic_counter}"
+                    acc = _PendingToolCall(
+                        index=slot_idx,
+                        id=resolved_id,
+                        name=tc_name or "",
+                        extra_content=extra_content,
+                    )
+                    self._pending_calls[slot_idx] = acc
+                    self._id_to_slot[resolved_id] = slot_idx
+                    if arg_delta:
+                        acc.arguments_chunks.append(arg_delta)
+                    events.append(
+                        ToolCallDeltaEvent(
+                            index=slot_idx,
+                            id=tc_id,
+                            name=tc_name,
+                            arguments_delta=arg_delta,
+                        )
+                    )
+                    continue
 
+                if tc_id and tc_id != acc.id:
+                    acc.id = tc_id
+                    self._id_to_slot[tc_id] = slot_idx
+                if tc_name:
+                    acc.name += tc_name
+                if extra_content is not None:
+                    acc.extra_content = extra_content
                 if arg_delta:
                     acc.arguments_chunks.append(arg_delta)
 
                 events.append(
                     ToolCallDeltaEvent(
-                        index=idx,
+                        index=slot_idx,
                         id=tc_id,
                         name=tc_name,
                         arguments_delta=arg_delta,
@@ -585,6 +628,7 @@ class StreamMultiplexer:
                 name=acc.name,
                 raw_arguments=raw_args,
                 tool_definitions=self._tool_defs,
+                extra_content=acc.extra_content,
             )
             if outcome.ok and outcome.tool_call is not None:
                 any_repaired = any_repaired or outcome.tool_call.repaired

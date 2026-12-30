@@ -38,6 +38,7 @@ from aidlc.adapters.runtime import (
     TelemetrySink,
     ToolErrorEvent,
 )
+from aidlc.adapters.skill_loader import SkillCatalog
 from aidlc.contracts import (
     AgentExecutionRequest,
     AgentExecutionResult,
@@ -82,7 +83,11 @@ def _safe_resolve_under(base: Path, rel_path: str) -> Path:
     return candidate
 
 
-def _build_sandbox_tools(access_mode: WorkspaceAccessMode) -> tuple[CanonicalToolDefinition, ...]:
+def _build_sandbox_tools(
+    access_mode: WorkspaceAccessMode,
+    *,
+    enable_skills: bool = False,
+) -> tuple[CanonicalToolDefinition, ...]:
     tools: list[CanonicalToolDefinition] = [
         CanonicalToolDefinition(
             name="write_artifact",
@@ -138,6 +143,39 @@ def _build_sandbox_tools(access_mode: WorkspaceAccessMode) -> tuple[CanonicalToo
                     },
                 },
             )
+        )
+    if enable_skills:
+        tools.extend(
+            [
+                CanonicalToolDefinition(
+                    name="list_skills",
+                    description="List available specialist skills and their domain reference files.",
+                    parameters={
+                        "type": "object",
+                        "additionalProperties": False,
+                        "properties": {},
+                    },
+                ),
+                CanonicalToolDefinition(
+                    name="read_skill",
+                    description=(
+                        "Read a specialist skill's SKILL.md instructions or one of its reference markdown files "
+                        "(e.g. reference_path='references/saas.md')."
+                    ),
+                    parameters={
+                        "type": "object",
+                        "required": ["skill_name"],
+                        "additionalProperties": False,
+                        "properties": {
+                            "skill_name": {"type": "string", "minLength": 1, "description": "Skill name from catalog"},
+                            "reference_path": {
+                                "type": "string",
+                                "description": "Optional relative path in skill dir (e.g. references/saas.md)",
+                            },
+                        },
+                    },
+                ),
+            ]
         )
     return tuple(tools)
 
@@ -203,9 +241,32 @@ class DirectLLMHarnessAdapter:
         staging_dir: Path,
         access_mode: WorkspaceAccessMode,
         allowed_write_paths: list[str],
+        skill_catalog: SkillCatalog | None = None,
     ) -> CanonicalMessage:
         args = tool_call.arguments
         try:
+            if tool_call.name == "list_skills":
+                skills_data = skill_catalog.list_skills() if skill_catalog is not None else []
+                return CanonicalMessage(
+                    role=CanonicalRole.TOOL,
+                    tool_call_id=tool_call.id,
+                    tool_name=tool_call.name,
+                    content=json.dumps({"skills": skills_data}, ensure_ascii=False),
+                )
+
+            if tool_call.name == "read_skill":
+                if skill_catalog is None:
+                    raise PermissionError("Skill loading is disabled.")
+                skill_name = str(args["skill_name"])
+                ref_path = str(args["reference_path"]) if args.get("reference_path") else None
+                content = skill_catalog.read_skill(skill_name, ref_path)
+                return CanonicalMessage(
+                    role=CanonicalRole.TOOL,
+                    tool_call_id=tool_call.id,
+                    tool_name=tool_call.name,
+                    content=content,
+                )
+
             if tool_call.name == "write_artifact":
                 target = _safe_resolve_under(staging_dir, str(args["path"]))
                 target.parent.mkdir(parents=True, exist_ok=True)
@@ -300,13 +361,18 @@ class DirectLLMHarnessAdapter:
             )
 
         assembled = self._assembler.assemble(request)
+        skill_catalog = SkillCatalog.load_for_agent(self._settings, request.agent_id)
+        skill_section = skill_catalog.render_catalog_prompt()
+        effective_system_prompt = (
+            f"{assembled.system_prefix}\n\n---\n\n{skill_section}" if skill_section else assembled.system_prefix
+        )
         staging_dir = Path(request.workspace.staging_path).resolve()
         staging_dir.mkdir(parents=True, exist_ok=True)
         workspace_root = Path(request.workspace.root_path).resolve()
         workspace_root.mkdir(parents=True, exist_ok=True)
         before_snapshot = _snapshot_tree_hashes(workspace_root)
 
-        tools = _build_sandbox_tools(request.workspace.access_mode)
+        tools = _build_sandbox_tools(request.workspace.access_mode, enable_skills=len(skill_catalog) > 0)
         history: list[CanonicalMessage] = [
             CanonicalMessage(role=CanonicalRole.USER, content=assembled.task_message)
         ]
@@ -370,7 +436,7 @@ class DirectLLMHarnessAdapter:
                 )
 
                 turn_req = CanonicalTurnRequest(
-                    system_prompt=assembled.system_prefix,
+                    system_prompt=effective_system_prompt,
                     messages=tuple(history),
                     tools=tools,
                     config=AdapterExecutionConfig(
@@ -473,6 +539,7 @@ class DirectLLMHarnessAdapter:
                         staging_dir=staging_dir,
                         access_mode=request.workspace.access_mode,
                         allowed_write_paths=request.workspace.allowed_write_paths,
+                        skill_catalog=skill_catalog,
                     )
                     history.append(tool_result)
         finally:
